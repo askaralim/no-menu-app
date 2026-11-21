@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   View,
   Text,
@@ -17,6 +17,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 import { useFocusEffect } from 'expo-router'
+import { catalogRevision, markCatalogChanged, subscribeCatalog } from '../../lib/catalogChanges'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../lib/authProvider'
 import { THEME as T, LAYOUT } from '../../lib/theme'
@@ -30,6 +31,7 @@ import {
   emptyDraftDrink,
   isOnTonight,
   loadOwnerTaplist,
+  getTenantTapSlotCount,
   restoreDrink,
 } from '../../lib/taplistOwnerApi'
 import DrinkEditSheet from '../../components/taplist/DrinkEditSheet'
@@ -176,8 +178,15 @@ function CatalogDrinkRow({
 }
 
 export default function MenuScreen() {
-  const { tenantId } = useAuth()
-  const tenantIdRef = useRef(tenantId)
+  const { tenantId, user } = useAuth()
+  return <Catalog key={user?.id + ':' + tenantId} tenantId={tenantId} />
+}
+
+function Catalog({ tenantId }: { tenantId: string | null }) {
+  const requestSeq = useRef(0)
+  const lastRead = useRef({ at: 0, revision: -1 })
+  const revision = useSyncExternalStore(subscribeCatalog, () => catalogRevision(tenantId, 'taplist'), () => 0)
+  useEffect(() => () => { requestSeq.current++ }, [])
   const [viewMode, setViewMode] = useState<ViewMode>('drinks')
   const [draft, setDraft] = useState<TaplistDraft | null>(null)
   const [categories, setCategories] = useState<Category[]>([])
@@ -205,58 +214,48 @@ export default function MenuScreen() {
     if (!tenantId) {
       setDraft(null)
       setCategories([])
+      setLoading(false)
       return
     }
-    const [payload, catRes] = await Promise.all([
-      loadOwnerTaplist(tenantId),
-      supabase.from('categories').select('*').eq('tenant_id', tenantId).order('sort_order', { ascending: true }),
-    ])
-    if (catRes.error) throw catRes.error
-    setDraft(buildDraft(payload))
-    setCategories(catRes.data || [])
-  }, [tenantId])
-
-  const load = useCallback(async () => {
+    const seq = ++requestSeq.current
+    const startRevision = catalogRevision(tenantId, 'taplist')
+    lastRead.current.at = 0
     try {
-      setLoading(true)
-      await loadCatalog()
-    } catch (e: any) {
-      Alert.alert('错误', e?.message || '加载失败')
+      const [payload, catRes, count] = await Promise.all([
+        loadOwnerTaplist(tenantId),
+        supabase.from('categories').select('*').eq('tenant_id', tenantId).order('sort_order', { ascending: true }),
+        getTenantTapSlotCount(tenantId).catch(() => undefined),
+      ])
+      if (seq !== requestSeq.current) return
+      if (catRes.error) throw catRes.error
+      const next = buildDraft(payload)
+      next.tenant.tap_slot_count = count ?? next.tenant.tap_slot_count
+      setDraft(next)
+      setCategories(catRes.data || [])
+      lastRead.current = { at: Date.now(), revision: startRevision }
+    } catch (error) {
+      if (seq === requestSeq.current) Alert.alert('商品库加载失败', error instanceof Error ? error.message : '请下拉重试')
     } finally {
-      setLoading(false)
+      if (seq === requestSeq.current) {
+        setLoading(false)
+        setRefreshing(false)
+      }
     }
-  }, [loadCatalog])
-
-  useFocusEffect(
-    useCallback(() => {
-      void load()
-    }, [load]),
-  )
-
-  useEffect(() => {
-    if (tenantIdRef.current === tenantId) return
-    tenantIdRef.current = tenantId
-    setEditing(null)
-    setCreating(false)
-    setCreateMethodOpen(false)
-    setEditorRecognitionAsset(null)
-    setJoinDrink(null)
-    setMoreMenu(null)
-    setShowCategoryForm(false)
-    setDrinkSearchQuery('')
-    setDraft(null)
-    setCategories([])
-    setLoading(true)
   }, [tenantId])
+
+  useFocusEffect(useCallback(() => {
+    if (revision !== lastRead.current.revision || Date.now() - lastRead.current.at >= 30_000) void loadCatalog()
+  }, [loadCatalog, revision]))
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true)
-    try {
-      await loadCatalog()
-    } finally {
-      setRefreshing(false)
-    }
+    await loadCatalog()
   }, [loadCatalog])
+
+  const reloadAfterEdit = () => {
+    markCatalogChanged(tenantId, 'menu')
+    return loadCatalog()
+  }
 
   // --- Category CRUD ---
   const openCategoryForm = (cat?: Category) => {
@@ -284,7 +283,7 @@ export default function MenuScreen() {
         if (error) throw error
       }
       setShowCategoryForm(false)
-      await loadCatalog()
+      await reloadAfterEdit()
     } catch {
       Alert.alert('错误', '保存失败')
     }
@@ -296,7 +295,7 @@ export default function MenuScreen() {
     try {
       const { error } = await supabase.from('categories').update({ enabled: !cat.enabled }).eq('id', cat.id)
       if (error) throw error
-      await loadCatalog()
+      await reloadAfterEdit()
     } catch {
       Alert.alert('错误', '操作失败')
     } finally {
@@ -352,7 +351,7 @@ export default function MenuScreen() {
       }
       setDraft(optimistic)
     }
-    loadCatalog().catch(() => {})
+    void reloadAfterEdit()
   }
 
   const runArchiveRestore = async (drink: DraftDrink, archive: boolean) => {
@@ -361,7 +360,7 @@ export default function MenuScreen() {
     try {
       if (archive) await archiveDrink(drink.id)
       else await restoreDrink(drink.id)
-      await loadCatalog()
+      await reloadAfterEdit()
     } catch (e: any) {
       Alert.alert('错误', e?.message || '操作失败')
     } finally {
@@ -806,7 +805,7 @@ export default function MenuScreen() {
         onClose={() => setJoinDrink(null)}
         onJoined={async () => {
           setJoinDrink(null)
-          await loadCatalog()
+          await reloadAfterEdit()
         }}
       />
     </SafeAreaView>

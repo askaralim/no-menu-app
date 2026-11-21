@@ -4,6 +4,7 @@ import ViewShot from 'react-native-view-shot'
 
 import type { DraftDrink } from '../../lib/taplistOwnerApi'
 import { withOssImageStyle } from '../../lib/ossImageUrl'
+import { normalizePosterCapture } from '../../lib/posterCapture'
 import { breweryName, displayDrinkName, posterDate } from '../../lib/tonightShare'
 
 export type FullTaplistTheme = 'dark' | 'light'
@@ -32,6 +33,7 @@ type PosterDrink = {
   drink: DraftDrink
   servingLines: string[]
   designHeight: number
+  textTop?: number
 }
 type PosterPage = {
   layout: FullTaplistLayout
@@ -41,6 +43,8 @@ type PosterPage = {
   contentTop: number
   sidePadding: number
   columnGap: number
+  rowGap: number
+  topOffset: number
   rowCount: number
   columns: PosterDrink[][]
 }
@@ -59,17 +63,12 @@ const LANDSCAPE_PAGE_HEIGHT = 1200
 const LANDSCAPE_CONTENT_TOP = 124
 const LANDSCAPE_CONTENT_HEIGHT = 922
 const LANDSCAPE_FOOTER_HEIGHT = 154
-const LANDSCAPE_SIDE_PADDING = 48
-const LANDSCAPE_COLUMN_GAP = 24
+const LANDSCAPE_SIDE_PADDING = 36
+const LANDSCAPE_COLUMN_GAP = 16
 const LANDSCAPE_COLUMNS = 4
+const LANDSCAPE_BALANCED_COLUMNS = 3
 const LANDSCAPE_MAX_ITEMS = 20
-const LANDSCAPE_SIZES = {
-  1: { minBaseHeight: 220, servingLineHeight: 34 },
-  2: { minBaseHeight: 180, servingLineHeight: 30 },
-  3: { minBaseHeight: 150, servingLineHeight: 28 },
-  4: { minBaseHeight: 145, servingLineHeight: 24 },
-  5: { minBaseHeight: 135, servingLineHeight: 20 },
-} as const
+const LANDSCAPE_TEXT_GAP = 3
 
 const SANS = Platform.select({ ios: 'PingFangSC-Regular', android: 'sans-serif', default: 'sans-serif' })
 const SANS_MEDIUM = Platform.select({ ios: 'PingFangSC-Medium', android: 'sans-serif-medium', default: 'sans-serif' })
@@ -135,12 +134,20 @@ export const FullTaplistPoster = forwardRef<FullTaplistPosterHandle, Props>(
           const uris: string[] = []
           for (let index = 0; index < pages.length; index += 1) {
             const uri = await shots.current[index]?.capture?.()
-            if (uri) uris.push(uri)
+            const page = pages[index]
+            if (uri && page) {
+              uris.push(await normalizePosterCapture(
+                uri,
+                page.captureWidth,
+                page.captureHeight,
+                'jpeg',
+              ))
+            }
           }
           return uris
         },
       }),
-      [pages.length],
+      [pages],
     )
 
     return (
@@ -160,7 +167,7 @@ export const FullTaplistPoster = forwardRef<FullTaplistPosterHandle, Props>(
                 }}
                 options={{
                   format: 'jpg',
-                  quality: 0.94,
+                  quality: 1,
                   width: page.captureWidth,
                   height: page.captureHeight,
                 }}
@@ -192,13 +199,18 @@ export const FullTaplistPoster = forwardRef<FullTaplistPosterHandle, Props>(
                     {page.columns.map((column, columnIndex) => (
                       <View
                         key={`column-${columnIndex}`}
-                        style={{ width: columnWidth(page.captureWidth, page.columns.length, page.sidePadding, page.columnGap) * scale }}
+                        style={{
+                          width: columnWidth(page.captureWidth, page.columns.length, page.sidePadding, page.columnGap) * scale,
+                          paddingTop: page.topOffset * scale,
+                          gap: page.rowGap * scale,
+                        }}
                       >
                         {column.map((item, rowIndex) => page.layout === 'landscape' ? (
                           <LandscapeDrinkRow
                             key={item.drink.id}
                             item={item}
                             rows={page.rowCount}
+                            columns={page.columns.length}
                             isLast={rowIndex === column.length - 1}
                             palette={palette}
                             scale={scale}
@@ -282,7 +294,7 @@ function PosterHeader({ barName, countText, palette, scale, contentTop, sidePadd
       <View style={{
         position: 'absolute',
         left: sidePadding * scale,
-        top: 112 * scale,
+        top: 100 * scale,
         width: 72 * scale,
         height: Math.max(1, 5 * scale),
         backgroundColor: palette.accent,
@@ -305,18 +317,32 @@ function PosterDrinkRow({ item, columns, isLast, palette, scale, onArtworkLoaded
   const numberWidth = single ? 66 : 58
   const soldOut = drink.public_status === 'sold_out'
   const abv = typeof drink.profile.abv === 'number' ? `${formatNumber(drink.profile.abv)}%` : ''
-  const status = !servingLines.length && drink.public_status !== 'available'
-    ? STATUS_LABELS[drink.public_status]
-    : ''
+  const breweryOrigin = breweryOriginName(drink, breweryName(drink))
+  const status = drink.public_status === 'available' ? '' : STATUS_LABELS[drink.public_status]
+  const statusColor = statusTextColor(drink.public_status, palette)
 
   return (
     <View style={{
       height: designHeight * scale,
       flexDirection: 'row',
       alignItems: 'center',
-      borderBottomWidth: isLast ? 0 : Math.max(1, scale),
+      paddingHorizontal: 6 * scale,
+      borderBottomWidth: !palette.dark && !isLast ? Math.max(1, scale) : 0,
       borderBottomColor: palette.rule,
     }}>
+      {palette.dark ? (
+        <View pointerEvents="none" style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          top: 6 * scale,
+          bottom: 6 * scale,
+          borderRadius: 12 * scale,
+          borderWidth: Math.max(1, scale),
+          borderColor: palette.cardBorder,
+          backgroundColor: palette.card,
+        }} />
+      ) : null}
       <Text style={[
         styles.tapNumber,
         {
@@ -336,16 +362,33 @@ function PosterDrinkRow({ item, columns, isLast, palette, scale, onArtworkLoaded
         onReady={onArtworkLoaded}
       />
       <View style={{ flex: 1, minWidth: 0, marginLeft: 24 * scale, justifyContent: 'center' }}>
-        <Text style={[
-          styles.drinkName,
-          {
-            color: soldOut ? palette.sold : palette.text,
-            fontSize: (single ? 29 : 32) * scale,
-            lineHeight: (single ? 36 : 39) * scale,
-          },
-        ]} numberOfLines={1}>
-          {displayDrinkName(drink)}
-        </Text>
+        <View style={[styles.drinkTitleRow, { gap: 10 * scale }]}>
+          <Text style={[
+            styles.drinkName,
+            {
+              flex: 1,
+              minWidth: 0,
+              color: soldOut ? palette.sold : palette.text,
+              fontSize: (single ? 29 : 32) * scale,
+              lineHeight: (single ? 36 : 39) * scale,
+            },
+          ]} numberOfLines={1} adjustsFontSizeToFit={!single && Boolean(status)} minimumFontScale={0.85}>
+            {displayDrinkName(drink)}
+          </Text>
+          {status ? (
+            <Text style={[
+              styles.status,
+              {
+                color: statusColor,
+                marginRight: 6 * scale,
+                fontSize: (single ? 14 : 20) * scale,
+                lineHeight: (single ? 18 : 25) * scale,
+              },
+            ]} numberOfLines={1}>
+              {status}
+            </Text>
+          ) : null}
+        </View>
         <Text style={[
           styles.drinkStyle,
           {
@@ -366,7 +409,7 @@ function PosterDrinkRow({ item, columns, isLast, palette, scale, onArtworkLoaded
             marginTop: (single ? 1 : 2) * scale,
           },
         ]} numberOfLines={1}>
-          {breweryName(drink)}
+          {breweryOrigin}
         </Text>
         <Text style={[
           styles.abv,
@@ -391,48 +434,52 @@ function PosterDrinkRow({ item, columns, isLast, palette, scale, onArtworkLoaded
             {line}
           </Text>
         ))}
-        {status ? (
-          <Text style={[
-            styles.status,
-            {
-              color: soldOut ? palette.sold : palette.muted,
-              fontSize: (single ? 18 : 20) * scale,
-              lineHeight: SERVING_LINE_HEIGHT[columns] * scale,
-            },
-          ]}>
-            {status}
-          </Text>
-        ) : null}
       </View>
     </View>
   )
 }
 
-function LandscapeDrinkRow({ item, rows, isLast, palette, scale, onArtworkLoaded }: {
+function LandscapeDrinkRow({ item, rows, columns, isLast, palette, scale, onArtworkLoaded }: {
   item: PosterDrink
   rows: number
+  columns: number
   isLast: boolean
   palette: Palette
   scale: number
   onArtworkLoaded: (drinkId: string) => void
 }) {
   const { drink, servingLines, designHeight } = item
-  const style = landscapeDrawStyle(rows)
+  const style = landscapeDrawStyle(rows, columns)
   const soldOut = drink.public_status === 'sold_out'
   const abv = typeof drink.profile.abv === 'number' ? `${formatNumber(drink.profile.abv)}%` : ''
-  const brewery = landscapeBreweryName(drink)
-  const status = !servingLines.length && drink.public_status !== 'available'
-    ? STATUS_LABELS[drink.public_status]
-    : ''
+  const brewery = breweryOriginName(drink, landscapeBreweryName(drink))
+  const status = drink.public_status === 'available' ? '' : STATUS_LABELS[drink.public_status]
+  const statusColor = statusTextColor(drink.public_status, palette)
+  const secondaryColor = palette.dark ? '#A39B90' : palette.muted
 
   return (
     <View style={{
       height: designHeight * scale,
       flexDirection: 'row',
-      alignItems: 'center',
-      borderBottomWidth: isLast ? 0 : Math.max(1, scale),
+      alignItems: 'flex-start',
+      paddingTop: (item.textTop ?? 0) * scale,
+      paddingHorizontal: 12 * scale,
+      borderBottomWidth: !palette.dark && !isLast ? scale : 0,
       borderBottomColor: palette.rule,
     }}>
+      {palette.dark ? (
+        <View pointerEvents="none" style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          top: 5 * scale,
+          bottom: 5 * scale,
+          borderRadius: 10 * scale,
+          borderWidth: scale,
+          borderColor: palette.cardBorder,
+          backgroundColor: palette.card,
+        }} />
+      ) : null}
       <View style={{ width: style.numberWidth * scale, height: style.artwork * scale }}>
         <Text style={[
           styles.tapNumber,
@@ -452,17 +499,39 @@ function LandscapeDrinkRow({ item, rows, isLast, palette, scale, onArtworkLoaded
         placeholderColor={palette.pale}
         onReady={onArtworkLoaded}
       />
-      <View style={{ flex: 1, minWidth: 0, marginLeft: style.gap * scale, justifyContent: 'center' }}>
-        <Text style={[
-          styles.drinkName,
-          {
-            color: soldOut ? palette.sold : palette.text,
-            fontSize: style.nameFont * scale,
-            lineHeight: style.nameLine * scale,
-          },
-        ]} numberOfLines={1}>
-          {displayDrinkName(drink)}
-        </Text>
+      <View style={{
+        flex: 1, minWidth: 0,
+        marginLeft: style.gap * scale,
+        gap: LANDSCAPE_TEXT_GAP * scale,
+      }}>
+        <View style={[styles.drinkTitleRow, { alignItems: 'flex-start', gap: 8 * scale }]}>
+          <Text style={[
+            styles.drinkName,
+            {
+              flex: 1,
+              minWidth: 0,
+              color: soldOut ? palette.sold : palette.text,
+              fontSize: style.nameFont * scale,
+              lineHeight: style.nameLine * scale,
+            },
+          ]} numberOfLines={2}>
+            {displayDrinkName(drink)}
+          </Text>
+          {status ? (
+            <Text style={[
+              styles.status,
+              {
+                flexShrink: 0,
+                marginTop: 2 * scale,
+                color: statusColor,
+                fontSize: style.abvFont * scale,
+                lineHeight: style.abvLine * scale,
+              },
+            ]} numberOfLines={1}>
+              {status}
+            </Text>
+          ) : null}
+        </View>
         {drink.profile.beer_style?.trim() ? (
           <Text style={[
             styles.drinkStyle,
@@ -474,7 +543,7 @@ function LandscapeDrinkRow({ item, rows, isLast, palette, scale, onArtworkLoaded
         {brewery ? (
           <Text style={[
             styles.brewery,
-            { color: palette.muted, fontSize: style.breweryFont * scale, lineHeight: style.breweryLine * scale },
+            { color: secondaryColor, fontSize: style.breweryFont * scale, lineHeight: style.breweryLine * scale },
           ]} numberOfLines={1}>
             {brewery}
           </Text>
@@ -482,7 +551,7 @@ function LandscapeDrinkRow({ item, rows, isLast, palette, scale, onArtworkLoaded
         {abv ? (
           <Text style={[
             styles.abv,
-            { color: palette.muted, fontSize: style.abvFont * scale, lineHeight: style.abvLine * scale },
+            { color: secondaryColor, fontSize: style.abvFont * scale, lineHeight: style.abvLine * scale },
           ]} numberOfLines={1}>
             {abv}
           </Text>
@@ -495,25 +564,26 @@ function LandscapeDrinkRow({ item, rows, isLast, palette, scale, onArtworkLoaded
             {line}
           </Text>
         ))}
-        {status ? (
-          <Text style={[
-            styles.status,
-            { color: soldOut ? palette.sold : palette.muted, fontSize: style.abvFont * scale, lineHeight: style.servingLine * scale },
-          ]} numberOfLines={1}>
-            {status}
-          </Text>
-        ) : null}
       </View>
     </View>
   )
 }
 
-function landscapeDrawStyle(rows: number) {
+function landscapeDrawStyle(rows: number, columns: number) {
   if (rows <= 1) return { artwork: 180, numberWidth: 52, gap: 24, numberFont: 30, nameFont: 42, nameLine: 50, styleFont: 28, styleLine: 34, breweryFont: 24, breweryLine: 30, abvFont: 22, abvLine: 28, servingFont: 24, servingLine: 34 }
   if (rows === 2) return { artwork: 146, numberWidth: 46, gap: 20, numberFont: 27, nameFont: 34, nameLine: 42, styleFont: 24, styleLine: 30, breweryFont: 21, breweryLine: 27, abvFont: 19, abvLine: 25, servingFont: 21, servingLine: 30 }
+  if (rows === 3 && columns === LANDSCAPE_BALANCED_COLUMNS) return { artwork: 140, numberWidth: 46, gap: 22, numberFont: 27, nameFont: 34, nameLine: 42, styleFont: 24, styleLine: 30, breweryFont: 21, breweryLine: 27, abvFont: 19, abvLine: 25, servingFont: 21, servingLine: 30 }
   if (rows === 3) return { artwork: 112, numberWidth: 40, gap: 18, numberFont: 24, nameFont: 30, nameLine: 36, styleFont: 22, styleLine: 28, breweryFont: 20, breweryLine: 25, abvFont: 18, abvLine: 23, servingFont: 20, servingLine: 28 }
   if (rows === 4) return { artwork: 92, numberWidth: 36, gap: 16, numberFont: 22, nameFont: 26, nameLine: 32, styleFont: 19, styleLine: 24, breweryFont: 17, breweryLine: 22, abvFont: 16, abvLine: 20, servingFont: 18, servingLine: 24 }
   return { artwork: 76, numberWidth: 34, gap: 14, numberFont: 20, nameFont: 23, nameLine: 29, styleFont: 17, styleLine: 23, breweryFont: 16, breweryLine: 21, abvFont: 15, abvLine: 20, servingFont: 16, servingLine: 20 }
+}
+
+function originName(drink: DraftDrink): string {
+  return (drink.profile.origin_city || drink.profile.country || '').trim()
+}
+
+function breweryOriginName(drink: DraftDrink, brewery: string): string {
+  return [originName(drink), brewery.trim()].filter(Boolean).join(' · ')
 }
 
 function landscapeBreweryName(drink: DraftDrink): string {
@@ -640,11 +710,14 @@ function PosterFooter({ pageIndex, pageCount, palette, qrImageUrl, qrFailed, lay
 }
 
 function buildPosterPages(drinks: DraftDrink[], showPrices: boolean, layout: FullTaplistLayout, output: FullTaplistOutput): PosterPage[] {
-  if (layout === 'landscape') return buildLandscapePages(drinks, showPrices)
+  const orderedDrinks = [...drinks].sort((a, b) =>
+    (a.public_sort_order ?? Number.MAX_SAFE_INTEGER) - (b.public_sort_order ?? Number.MAX_SAFE_INTEGER),
+  )
+  if (layout === 'landscape') return buildLandscapePages(orderedDrinks, showPrices)
 
   const columns: FullTaplistColumns = layout === 'single' ? 1 : 2
   const captureWidth = PAGE_WIDTH[columns]
-  const items = drinks.map((drink) => {
+  const items = orderedDrinks.map((drink) => {
     const servingLines = menuServingLines(drink, showPrices, true)
     return {
       drink,
@@ -674,6 +747,8 @@ function buildPosterPages(drinks: DraftDrink[], showPrices: boolean, layout: Ful
       contentTop: CONTENT_TOP,
       sidePadding: SIDE_PADDING,
       columnGap: COLUMN_GAP,
+      rowGap: 0,
+      topOffset: 0,
       rowCount: rowsPerColumn,
       columns: pageColumns,
     }
@@ -697,6 +772,8 @@ function buildLandscapePages(drinks: DraftDrink[], showPrices: boolean): PosterP
       contentTop: LANDSCAPE_CONTENT_TOP,
       sidePadding: LANDSCAPE_SIDE_PADDING,
       columnGap: LANDSCAPE_COLUMN_GAP,
+      rowGap: page.rowGap,
+      topOffset: page.topOffset,
       rowCount: page.rows,
       columns: page.columns,
     }
@@ -704,26 +781,37 @@ function buildLandscapePages(drinks: DraftDrink[], showPrices: boolean): PosterP
 }
 
 function landscapePageLayout(items: PosterDrink[]) {
-  const rows = Math.max(1, Math.ceil(items.length / LANDSCAPE_COLUMNS))
-  const size = LANDSCAPE_SIZES[Math.min(rows, 5) as keyof typeof LANDSCAPE_SIZES]
-  const rawColumns = rowMajorColumns(items, LANDSCAPE_COLUMNS)
+  const columns = items.length >= 7 && items.length <= 9
+    ? LANDSCAPE_BALANCED_COLUMNS
+    : LANDSCAPE_COLUMNS
+  const rows = Math.max(1, Math.ceil(items.length / columns))
+  const style = landscapeDrawStyle(rows, columns)
+  const singleTitleHeight = style.nameLine + style.styleLine + style.breweryLine + style.abvLine + style.servingLine
+  const wrappedHeight = singleTitleHeight + style.nameLine + 4 * LANDSCAPE_TEXT_GAP
+  const inset = 12
+  const minBaseHeight = wrappedHeight + 2 * inset
+  const rawColumns = rowMajorColumns(items, columns)
   const rowExtraHeights = Array.from({ length: rows }, (_, rowIndex) =>
     Math.max(
       0,
       ...rawColumns.map((column) =>
-        Math.max(0, (column[rowIndex]?.servingLines.length ?? 0) - 1) * size.servingLineHeight,
+        Math.max(0, (column[rowIndex]?.servingLines.length ?? 0) - 1) * (style.servingLine + LANDSCAPE_TEXT_GAP),
       ),
     ),
   )
   const totalExtraHeight = rowExtraHeights.reduce((sum, height) => sum + height, 0)
   const availableBaseHeight = Math.floor((LANDSCAPE_CONTENT_HEIGHT - totalExtraHeight) / rows)
-  const baseHeight = Math.max(size.minBaseHeight, availableBaseHeight)
+  const baseHeight = Math.max(minBaseHeight, availableBaseHeight)
+  const textTop = Math.floor(Math.min((baseHeight - singleTitleHeight) / 2, baseHeight - wrappedHeight - inset))
   return {
     rows,
-    fits: availableBaseHeight >= size.minBaseHeight,
+    rowGap: 0,
+    topOffset: 0,
+    fits: availableBaseHeight >= minBaseHeight,
     columns: rawColumns.map((column) => column.map((item, rowIndex) => ({
       ...item,
       designHeight: baseHeight + rowExtraHeights[rowIndex],
+      textTop,
     }))),
   }
 }
@@ -796,8 +884,27 @@ function formatNumber(value: number): string {
 
 function themePalette(theme: FullTaplistTheme) {
   return theme === 'dark'
-    ? { background: '#0D0D0D', text: '#F5F1E8', muted: '#8F887D', accent: '#D39A45', rule: '#292724', pale: '#171614', sold: '#706A62' }
-    : { background: '#FFFFFF', text: '#171612', muted: '#776F63', accent: '#B47B2B', rule: '#D8D0C2', pale: '#E9E2D6', sold: '#9B9489' }
+    ? { background: '#0D0D0D', card: '#12110F', cardBorder: '#24211D', text: '#F5F1E8', muted: '#8F887D', accent: '#D39A45', rule: '#292724', pale: '#171614', sold: '#706A62', dark: true }
+    : { background: '#FFFFFF', card: 'transparent', cardBorder: '#E6E1D8', text: '#171612', muted: '#776F63', accent: '#B47B2B', rule: '#E9E6E1', pale: '#E9E2D6', sold: '#9B9489', dark: false }
+}
+
+function statusTextColor(status: DraftDrink['public_status'], palette: Palette) {
+  if (palette.dark) {
+    switch (status) {
+      case 'new': return '#D9B66F'
+      case 'available': return '#9FC4A8'
+      case 'low': return '#D8A06B'
+      case 'coming_soon': return '#9BB0C7'
+      case 'sold_out': return '#918B84'
+    }
+  }
+  switch (status) {
+    case 'new': return '#8A5B15'
+    case 'available': return '#426B4C'
+    case 'low': return '#8A5529'
+    case 'coming_soon': return '#506A84'
+    case 'sold_out': return '#77716A'
+  }
 }
 
 const styles = StyleSheet.create({
@@ -811,11 +918,12 @@ const styles = StyleSheet.create({
   headerDate: { fontFamily: SANS_MEDIUM },
   headerCount: { fontFamily: SANS },
   tapNumber: { flexShrink: 0, fontFamily: SANS_MEDIUM },
+  drinkTitleRow: { flexDirection: 'row', alignItems: 'center' },
   drinkName: { fontFamily: SANS_MEDIUM },
   drinkStyle: { fontFamily: SANS_MEDIUM },
   brewery: { fontFamily: SANS },
   abv: { fontFamily: SANS },
-  serving: { fontFamily: SANS_MEDIUM },
+  serving: { fontFamily: SANS },
   status: { fontFamily: SANS },
   footerBrand: { fontFamily: SANS_MEDIUM, letterSpacing: 2 },
   pageNumber: { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontFamily: SANS },

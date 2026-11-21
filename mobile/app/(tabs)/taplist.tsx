@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   View,
   Text,
@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useFocusEffect, useRouter } from 'expo-router'
+import { catalogRevision, markCatalogChanged, subscribeCatalog } from '../../lib/catalogChanges'
 import { useAuth } from '../../lib/authProvider'
 import { TAPLIST_THEME as T } from '../../lib/taplistTheme'
 import { LAYOUT } from '../../lib/theme'
@@ -27,12 +28,12 @@ import {
   emptyDraftDrink,
   isOnTonight,
   loadOwnerTaplist,
+  getTenantTapSlotCount,
   newTapOperationId,
   recordTapKegChange,
   removeDrinkFromTonight,
   setDrinkStatusImmediate,
   setTenantTapSlotCount,
-  tapSlotCount,
 } from '../../lib/taplistOwnerApi'
 import type { DrinkUpsertResult, PublicStatus } from '../../lib/types'
 import type { LocalImageAsset } from '../../lib/taplistMedia'
@@ -155,6 +156,11 @@ const FILTERS: { key: Filter; label: string }[] = [
 ]
 
 export default function TaplistScreen() {
+  const { user, tenantId } = useAuth()
+  return <TenantTaplist key={user?.id + ':' + tenantId} />
+}
+
+function TenantTaplist() {
   const router = useRouter()
   const { tenantId, memberships } = useAuth()
   const canSwitchStore = memberships.length > 1
@@ -183,7 +189,15 @@ export default function TaplistScreen() {
   const soldOutTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const tapNumberHintCheckedRef = useRef(false)
   const tenantIdRef = useRef(tenantId)
-  const previousTenantIdRef = useRef(tenantId)
+  const countRequest = useRef<Promise<number> | null>(null)
+  const [configuredCount, setConfiguredCount] = useState<number | null>(null)
+  const [settingsCount, setSettingsCount] = useState<number | null>(null)
+  const [countError, setCountError] = useState(false)
+  const [checkingCount, setCheckingCount] = useState(false)
+  const openingSettings = useRef(false)
+  const draftSequence = useRef(0)
+  const loadedRevision = useRef(-1)
+  const revision = useSyncExternalStore(subscribeCatalog, () => catalogRevision(tenantId, 'menu'), () => 0)
   const draftRef = useRef<TaplistDraft | null>(null)
   const lastLoadAtRef = useRef(0)
   const lastLoadedTenantIdRef = useRef<string | null>(null)
@@ -204,11 +218,35 @@ export default function TaplistScreen() {
     draftRef.current = draft
   }, [draft])
 
+  const readCount = useCallback(() => {
+    if (!tenantId) return Promise.reject(new Error('未选择门店'))
+    if (countRequest.current) return countRequest.current
+    setCountError(false)
+    const pending = getTenantTapSlotCount(tenantId).then(count => {
+      if (countRequest.current === pending) setConfiguredCount(count)
+      return count
+    }).catch(error => {
+      if (countRequest.current === pending) {
+        setCountError(true)
+        setConfiguredCount(null)
+      }
+      throw error
+    }).finally(() => {
+      if (countRequest.current === pending) countRequest.current = null
+    })
+    countRequest.current = pending
+    return pending
+  }, [tenantId])
+
   const refreshDraft = useCallback(async (signal?: AbortSignal) => {
+    const seq = ++draftSequence.current
+    const startRevision = catalogRevision(tenantId, 'menu')
     const requestTenantId = tenantId
     const payload = await loadOwnerTaplist(requestTenantId, signal)
     const next = buildDraft(payload)
-    if (signal?.aborted || tenantIdRef.current !== requestTenantId) return next
+    if (signal?.aborted || seq !== draftSequence.current || tenantIdRef.current !== requestTenantId) return next
+    loadedRevision.current = startRevision
+    draftRef.current = next
     setDraft(next)
     lastLoadAtRef.current = Date.now()
     lastLoadedTenantIdRef.current = requestTenantId ?? null
@@ -224,6 +262,7 @@ export default function TaplistScreen() {
   const load = useCallback(async (signal?: AbortSignal) => {
     if (!draftRef.current) setLoading(true)
     setError(null)
+    void readCount().catch(() => {})
     try {
       await refreshDraft(signal)
     } catch (e: any) {
@@ -237,46 +276,28 @@ export default function TaplistScreen() {
     } finally {
       if (!signal?.aborted) setLoading(false)
     }
-  }, [refreshDraft])
+  }, [refreshDraft, readCount])
 
   useFocusEffect(
     useCallback(() => {
       if (
-        lastLoadedTenantIdRef.current === tenantId &&
+        loadedRevision.current === revision && lastLoadedTenantIdRef.current === tenantId &&
         Date.now() - lastLoadAtRef.current < TAPLIST_FOCUS_REFRESH_MS
       ) return
       const controller = new AbortController()
       void load(controller.signal)
       return () => controller.abort()
-    }, [load, tenantId]),
+    }, [load, tenantId, revision]),
   )
 
   useEffect(() => {
-    if (previousTenantIdRef.current === tenantId) return
-    previousTenantIdRef.current = tenantId
-    pendingKegChangesRef.current.clear()
-    clearSoldOutUndo()
-    setPreviewOpen(false)
-    setBusyDrinkId(null)
-    setTapDrink(null)
-    setHistoryDrink(null)
-    setMoreMenu(null)
-    setPickerTapNumber(null)
-    setEditing(null)
-    setCreating(false)
-    setEditorTapNumber(null)
-    setEditorRecognitionAsset(null)
-    setSettingsOpen(false)
-    setTonightShareOpen(false)
-    setWebKegChangeDialog(null)
-    setFilter('all')
-    draftRef.current = null
-    lastLoadAtRef.current = 0
-    lastLoadedTenantIdRef.current = null
-    setDraft(null)
-    setError(null)
-    setLoading(true)
-  }, [tenantId, clearSoldOutUndo])
+    tenantIdRef.current = tenantId
+    return () => {
+      tenantIdRef.current = null
+      countRequest.current = null
+      draftSequence.current++
+    }
+  }, [tenantId])
 
   useEffect(() => {
     if (!tenantId) return
@@ -314,14 +335,11 @@ export default function TaplistScreen() {
     [draft],
   )
 
-  const slotCount = useMemo(
-    () =>
-      tapSlotCount(
-        tonightDrinks.length ? tonightDrinks : draft?.drinks ?? [],
-        draft?.tenant.tap_slot_count,
-      ),
-    [tonightDrinks, draft],
+  const highestAssignedTap = useMemo(
+    () => tonightDrinks.reduce((highest, drink) => Math.max(highest, drink.public_sort_order || 0), 0),
+    [tonightDrinks],
   )
+  const slotCount = Math.max(highestAssignedTap, configuredCount ?? 0)
 
   const slots = useMemo<TapSlotItem[]>(() => {
     const occupantByTap = new Map<number, DraftDrink>()
@@ -331,16 +349,17 @@ export default function TaplistScreen() {
         occupantByTap.set(tap, drink)
       }
     }
+    if (configuredCount === null) return [...occupantByTap].sort(([a], [b]) => a - b).map(([tapNumber, drink]) => ({ tapNumber, drink }))
     return Array.from({ length: slotCount }, (_, index) => ({
       tapNumber: index + 1,
       drink: occupantByTap.get(index + 1) ?? null,
     }))
-  }, [tonightDrinks, slotCount])
+  }, [tonightDrinks, slotCount, configuredCount])
 
   const counts = useMemo(() => {
     const occupied = slots.filter((slot) => slot.drink).length
-    return { occupied, empty: slotCount - occupied }
-  }, [slots, slotCount])
+    return { occupied, empty: slots.length - occupied }
+  }, [slots])
 
   const filterCounts = useMemo<Record<Filter, number>>(
     () => ({
@@ -391,11 +410,6 @@ export default function TaplistScreen() {
     }
   }, [slots, filter])
 
-  const highestAssignedTap = useMemo(
-    () => tonightDrinks.reduce((highest, drink) => Math.max(highest, drink.public_sort_order || 0), 0),
-    [tonightDrinks],
-  )
-
   // ---- immediate ops (owner + staff), optimistic ----
   const applyImmediate = async (
     d: DraftDrink,
@@ -415,6 +429,7 @@ export default function TaplistScreen() {
     setDraft(optimistic)
     try {
       await setDrinkStatusImmediate(d.id, isVisible, status)
+      markCatalogChanged(tenantId, 'taplist')
     } catch (e: any) {
       setDraft(prev) // revert
       Alert.alert('操作失败', e?.message || '请重试')
@@ -602,6 +617,7 @@ export default function TaplistScreen() {
       }
 
       const result = await recordTapKegChange(d.id, pending.operationId)
+      markCatalogChanged(tenantId, 'taplist')
       await clearPendingKegChange(operationTenantId, d.id, pending.operationId)
 
       if (tenantIdRef.current !== operationTenantId) return
@@ -854,6 +870,7 @@ export default function TaplistScreen() {
               if (soldOutUndo?.drinkId === d.id) clearSoldOutUndo()
               try {
                 await removeDrinkFromTonight(d.id)
+                markCatalogChanged(tenantId, 'taplist')
               } catch (e: any) {
                 setDraft(prev)
                 Alert.alert('移出失败', e?.message || '请重试')
@@ -890,6 +907,7 @@ export default function TaplistScreen() {
     setDraft({ ...draft, drinks: optimisticDrinks })
     try {
       await assignDrinkTapNumber(tapDrink.id, tapNumber)
+      markCatalogChanged(tenantId, 'taplist')
       setTapDrink(null)
     } catch (e: any) {
       setDraft(prev)
@@ -967,15 +985,38 @@ export default function TaplistScreen() {
       }
       setDraft(optimistic)
     }
+    markCatalogChanged(tenantId, 'taplist')
     refreshDraft().catch(() => {})
   }
 
+  const openTapSettings = async () => {
+    if (!tenantId || !draft?.isOwner || openingSettings.current) return
+    openingSettings.current = true
+    setCheckingCount(true)
+    setCountError(false)
+    try {
+      const count = await readCount()
+      if (tenantIdRef.current !== tenantId) return
+      setSettingsCount(count)
+      setSettingsOpen(true)
+    } catch {
+      if (tenantIdRef.current === tenantId) setCountError(true)
+    } finally {
+      openingSettings.current = false
+      setCheckingCount(false)
+    }
+  }
+
   const handleSaveTapSlotCount = async (count: number) => {
-    if (!draft || !tenantId || settingsSaving) return
+    if (!draft?.isOwner || !tenantId || !settingsOpen || settingsCount === null || settingsSaving) return
     setSettingsSaving(true)
     try {
       const next = await setTenantTapSlotCount(tenantId, count)
-      setDraft({ ...draft, tenant: { ...draft.tenant, tap_slot_count: next } })
+      markCatalogChanged(tenantId, 'taplist')
+      if (tenantIdRef.current !== tenantId) return
+      countRequest.current = null
+      setConfiguredCount(next)
+      setDraft(current => current && ({ ...current, tenant: { ...current.tenant, tap_slot_count: next } }))
       setSettingsOpen(false)
     } catch (e: any) {
       Alert.alert('保存失败', e?.message || '请重试')
@@ -1048,11 +1089,12 @@ export default function TaplistScreen() {
                   {draft.isOwner ? (
                     <TouchableOpacity
                       style={styles.settingsBtn}
-                      onPress={() => setSettingsOpen(true)}
+                      onPress={() => void openTapSettings()}
+                      disabled={checkingCount}
                       activeOpacity={0.72}
                     >
                       <Ionicons name="settings-outline" size={16} color={T.gold} />
-                      <Text style={styles.settingsText}>酒头设置</Text>
+                      <Text style={styles.settingsText}>{checkingCount ? '读取中…' : '酒头设置'}</Text>
                     </TouchableOpacity>
                   ) : null}
                   <TouchableOpacity
@@ -1083,12 +1125,17 @@ export default function TaplistScreen() {
                       filter === f.key && styles.filterCountActive,
                     ]}
                   >
-                    {filterCounts[f.key]}
+                    {configuredCount === null && (f.key === 'all' || f.key === 'empty') ? '…' : filterCounts[f.key]}
                   </Text>
                 </TouchableOpacity>
               ))}
             </ScrollView>
-            {tapNumberHintVisible ? (
+            {countError ? (
+              <TouchableOpacity style={styles.tapNumberHint} onPress={() => void readCount().catch(() => {})}>
+                <Text style={styles.tapNumberHintText}>酒头数量读取失败，点击重试</Text>
+              </TouchableOpacity>
+            ) : null}
+            {tapNumberHintVisible && configuredCount !== null ? (
               <View style={styles.tapNumberHint}>
                 <Ionicons name="pencil-outline" size={14} color={T.goldSoft} />
                 <Text style={styles.tapNumberHintText}>点击枪号可调整或交换</Text>
@@ -1105,7 +1152,9 @@ export default function TaplistScreen() {
               busy={!!drink && busyDrinkId === drink.id}
               onAdd={() => openTapPicker(item.tapNumber)}
               onTapNumber={() => {
-                if (drink) setTapDrink(drink)
+                if (!drink) return
+                if (configuredCount !== null) setTapDrink(drink)
+                else void readCount().then(() => setTapDrink(drink)).catch(() => {})
               }}
               onEdit={() => {
                 if (drink) openEditDrink(drink)
@@ -1122,7 +1171,7 @@ export default function TaplistScreen() {
         }}
         ListEmptyComponent={
           <View style={styles.emptyList}>
-            <Text style={styles.emptyText}>此筛选下暂无酒头</Text>
+            <Text style={styles.emptyText}>{configuredCount === null ? (countError ? '酒头数量待确认' : '正在读取酒头数量…') : '此筛选下暂无酒头'}</Text>
           </View>
         }
       />
@@ -1359,7 +1408,7 @@ export default function TaplistScreen() {
       />
       <TapSlotCountSheet
         visible={settingsOpen}
-        currentCount={slotCount}
+        currentCount={settingsCount ?? 0}
         highestAssigned={highestAssignedTap}
         saving={settingsSaving}
         onClose={() => {

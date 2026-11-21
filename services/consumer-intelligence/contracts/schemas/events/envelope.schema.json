@@ -14,6 +14,13 @@
     },
     "session_started_at": {
       "$ref": "../common/primitives.schema.json#/$defs/time"
+    },
+    "environment": {
+      "enum": [
+        "release",
+        "trial",
+        "develop"
+      ]
     }
   },
   "required": [

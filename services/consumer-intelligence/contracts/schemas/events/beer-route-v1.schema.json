@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.nomenu.invalid/v1/events/beer-route-v1.schema.json",
+  "allOf": [
+    {
+      "$ref": "./envelope.schema.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "event_name": {
+          "enum": [
+            "beer_route_impression",
+            "beer_route_map_opened"
+          ]
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "source": {
+          "enum": [
+            "bar_detail",
+            "beer_detail"
+          ]
+        },
+        "selected_city_code": {
+          "anyOf": [
+            {
+              "$ref": "../common/primitives.schema.json#/$defs/city"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tenant_id": {
+          "$ref": "../common/primitives.schema.json#/$defs/uuid"
+        }
+      },
+      "required": [
+        "event_name",
+        "schema_version",
+        "source",
+        "selected_city_code",
+        "tenant_id"
+      ]
+    }
+  ],
+  "unevaluatedProperties": false
+}

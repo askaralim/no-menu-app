@@ -67,7 +67,9 @@ export default function TonightShareSheet({ visible, draft, onClose }: Props) {
   const [sharing, setSharing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [posterReady, setPosterReady] = useState(false)
-  const [qrImageUrl, setQrImageUrl] = useState<string | null>(null)
+  const [webQrImageUrl, setWebQrImageUrl] = useState<string | null>(null)
+  const [miniProgramCodeUrl, setMiniProgramCodeUrl] = useState<string | null>(null)
+  const [qrKind, setQrKind] = useState<'web' | 'mini'>('web')
   const [qrLoading, setQrLoading] = useState(false)
   const [qrLoadFailed, setQrLoadFailed] = useState(false)
 
@@ -78,6 +80,7 @@ export default function TonightShareSheet({ visible, draft, onClose }: Props) {
     setFullTheme('dark')
     setFullLayout('double')
     setFullOutput('long')
+    setQrKind('web')
     setPosterReady(false)
     setSharing(false)
     setSaving(false)
@@ -86,20 +89,25 @@ export default function TonightShareSheet({ visible, draft, onClose }: Props) {
   useEffect(() => {
     if (!visible) return
     let active = true
-    setQrImageUrl(null)
+    setWebQrImageUrl(null)
+    setMiniProgramCodeUrl(null)
     setQrLoadFailed(false)
     setQrLoading(true)
     void getMyTenantQr(draft.tenant.id)
       .then((qr) => {
         if (!active) return
-        const imageUrl = qr?.image_url || null
-        setQrImageUrl(imageUrl)
-        if (imageUrl) void Image.prefetch(imageUrl)
+        const webUrl = qr?.image_url || null
+        const miniUrl = qr?.mini_program_code_url || null
+        setWebQrImageUrl(webUrl)
+        setMiniProgramCodeUrl(miniUrl)
+        if (webUrl) void Image.prefetch(webUrl)
+        if (miniUrl) void Image.prefetch(miniUrl)
       })
       .catch(() => {
         if (!active) return
         setQrLoadFailed(true)
-        setQrImageUrl(null)
+        setWebQrImageUrl(null)
+        setMiniProgramCodeUrl(null)
       })
       .finally(() => {
         if (active) setQrLoading(false)
@@ -108,6 +116,15 @@ export default function TonightShareSheet({ visible, draft, onClose }: Props) {
       active = false
     }
   }, [draft.tenant.id, visible])
+
+  const qrImageUrl = qrKind === 'mini' && miniProgramCodeUrl
+    ? miniProgramCodeUrl
+    : webQrImageUrl
+
+  useEffect(() => {
+    setQrLoadFailed(false)
+    setPosterReady(false)
+  }, [qrImageUrl])
 
   const selected = useMemo(
     () => available.filter((drink) => selectedIds.includes(drink.id)),
@@ -218,6 +235,20 @@ export default function TonightShareSheet({ visible, draft, onClose }: Props) {
             <Choice label="完整酒单" selected={exportKind === 'full'} onPress={() => setExportKind('full')} />
           </View>
 
+          <View style={styles.qrOptions}>
+            <SettingRow label="二维码" last>
+              <Choice label="网页码" selected={qrKind === 'web'} onPress={() => setQrKind('web')} />
+              {miniProgramCodeUrl ? (
+                <Choice label="小程序码" selected={qrKind === 'mini'} onPress={() => setQrKind('mini')} />
+              ) : null}
+            </SettingRow>
+            <Text style={styles.settingNote}>
+              {qrKind === 'mini' && miniProgramCodeUrl
+                ? '微信扫码直接进入小程序；适合微信群、朋友圈和微信内传播。'
+                : '任何扫码工具都能打开网页酒单；适合通用分享和线下物料。'}
+            </Text>
+          </View>
+
           {exportKind === 'full' ? (
             <View style={styles.fullOptions}>
               <SettingRow label="底色">
@@ -317,7 +348,7 @@ export default function TonightShareSheet({ visible, draft, onClose }: Props) {
               : qrLoadFailed
                 ? '门店二维码加载失败，本次图片将不显示二维码。'
                 : !qrImageUrl
-                  ? '门店二维码尚未开通，本次图片将不显示二维码。'
+                  ? `${qrKind === 'mini' ? '小程序码' : '网页二维码'}尚未开通，本次图片将不显示二维码。`
                   : exportKind === 'full'
                     ? fullLayout === 'landscape'
                       ? '横版酒单将保存为 1600 × 1200 高清 JPG，超出一页时自动分页。'
@@ -386,6 +417,7 @@ const styles = StyleSheet.create({
   title: { color: T.text, fontSize: 24, fontWeight: '800' },
   selectionContent: { padding: 20, paddingBottom: 130 },
   kindTabs: { flexDirection: 'row', gap: 3, marginBottom: 20, padding: 3, borderRadius: 11, backgroundColor: T.surfaceSolid, borderWidth: 1, borderColor: T.borderFaint },
+  qrOptions: { borderRadius: 14, borderWidth: 1, borderColor: T.borderFaint, backgroundColor: T.surfaceSolid, paddingHorizontal: 14, paddingBottom: 12, marginBottom: 18 },
   fullOptions: { borderRadius: 14, borderWidth: 1, borderColor: T.borderFaint, backgroundColor: T.surfaceSolid, paddingHorizontal: 14, marginBottom: 22 },
   settingRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: T.borderFaint },
   settingRowLast: { borderBottomWidth: 0 },

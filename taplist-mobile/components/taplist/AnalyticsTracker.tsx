@@ -12,10 +12,19 @@ import { handleAnalyticsAuthChange } from '@/lib/analyticsIdentity'
 import { getTaplistSupabase } from '@/lib/supabase'
 import { useTaplistCity } from '@/lib/taplistCity'
 import { fetchFeedCities } from '@/lib/api/beerFeed'
+import { recordConsumerOpen, recordConsumerVisit, setIntelligenceLanguage, useIntelligenceContext } from '@/lib/intelligenceAnalytics'
 import { INTELLIGENCE_ENABLED } from '@/lib/intelligenceHttp'
+import { useLanguage } from '@/lib/i18n'
 
 export function AnalyticsTracker() {
   const pathname = usePathname()
+  const intelligence = useIntelligenceContext()
+  const { language } = useLanguage()
+  useEffect(() => {
+    setIntelligenceLanguage(language)
+    recordConsumerOpen()
+    recordConsumerVisit()
+  }, [language, pathname, intelligence.revision])
   const params = useLocalSearchParams<Record<string, string | string[]>>()
   const { selectedCity } = useTaplistCity()
   const previousRouteKey = useRef<string | null>(null)

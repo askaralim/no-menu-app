@@ -145,7 +145,7 @@ export interface TaplistTenant {
   slug: string
   name: string
   display_name: string | null
-  tap_slot_count: number
+  tap_slot_count?: number
   is_public_visible: boolean
   last_menu_updated_at: string | null
   status: string
@@ -186,6 +186,8 @@ export interface TaplistBeerProfile {
   abv: number | null
   ibu: number | null
   country: string | null
+  /** Canonical brewery city from the linked product company, when available. */
+  origin_city?: string | null
   description: string | null
 }
 

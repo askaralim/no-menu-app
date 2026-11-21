@@ -1,3 +1,5 @@
+import { RefreshNotice } from '@/components/taplist/RefreshNotice'
+import { recordConsumerAction } from '@/lib/intelligenceAnalytics'
 import FontAwesome from '@expo/vector-icons/FontAwesome'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntelligenceDetail } from '@/lib/useIntelligenceDetail'
@@ -77,8 +79,8 @@ export default function BarDetailScreen() {
 
   useEffect(() => {
     if (fromPush !== '1' || tenantQuery.isLoading || !configured) return
-    if (tenantQuery.isError || tenantResult?.ok === false) router.replace('/')
-  }, [configured, fromPush, tenantQuery.isError, tenantQuery.isLoading, tenantResult])
+    if (tenantResult?.ok === false) router.replace('/')
+  }, [configured, fromPush, tenantQuery.isLoading, tenantResult])
 
   const drinkResult = drinksQuery.data
   const partitions = drinkResult?.ok
@@ -178,6 +180,7 @@ export default function BarDetailScreen() {
     try {
       await ensureDrinkLogSession()
       const state = await followBar(tenant.id)
+      if (!followQuery.data?.followed && state.followed) recordConsumerAction('follow_succeeded', { tenant_id: tenant.id })
       queryClient.setQueryData(['bar-follow', tenant.id], state)
       await queryClient.invalidateQueries({ queryKey: ['bar-follows'] })
       const permission = await getPushPermissionState()
@@ -356,27 +359,40 @@ export default function BarDetailScreen() {
         ) : null}
 
         <View style={styles.paddedContent}>
-          {(tenantQuery.isLoading || drinksQuery.isLoading) && configured ? (
+          {(tenantQuery.isPending || (tenant && drinksQuery.isPending)) && configured ? (
             <View style={styles.loading}>
               <ActivityIndicator color={palette.amber} />
               <Text style={styles.muted}>{tr(language, '正在加载实时酒单...', 'Loading live taplist...')}</Text>
             </View>
           ) : null}
 
+          {tenantQuery.isError && tenant ? (
+            <RefreshNotice message={tr(language, '门店资料刷新失败，显示上次结果', 'Showing the last bar details')}
+              busy={tenantQuery.isFetching} onRetry={() => void tenantQuery.refetch()} />
+          ) : null}
+          {tenant && drinksQuery.isError && drinkResult?.ok ? (
+            <RefreshNotice message={tr(language, '酒单刷新失败，显示上次结果', 'Showing the last taplist')}
+              busy={drinksQuery.isFetching} onRetry={() => void drinksQuery.refetch()} />
+          ) : null}
           {!configured ? (
             <EmptyState title={tr(language, '尚未连接酒单服务', 'Taplist service is not connected')} body={tr(language, '请配置 Supabase 环境变量后查看实时公开酒单。', 'Configure Supabase to view live public taplists.')} />
-          ) : tenantQuery.isError || tenantResult?.ok === false ? (
+          ) : tenantQuery.isError && !tenantResult ? (
+            <EmptyState title={tr(language, '暂时无法加载门店', 'Unable to load bar')}
+              body={tr(language, '请检查网络后重试。', 'Check your connection and try again.')}
+              actionLabel={tr(language, '重试', 'Retry')}
+              onAction={() => void tenantQuery.refetch()} />
+          ) : tenantResult?.ok === false ? (
             <EmptyState title={tr(language, '找不到这家酒吧', 'Bar not found')} body={tr(language, '该酒吧可能尚未发布公开酒单，或链接已经失效。', 'This bar may not have a public taplist, or the link has expired.')} />
           ) : tenant ? (
             <>
-              {drinksQuery.isError || drinkResult?.ok === false ? (
+              {(drinksQuery.isError && !drinkResult) || drinkResult?.ok === false ? (
                 <EmptyState
                   title={tr(language, '暂时无法加载酒单', 'Unable to load taplist')}
                   body={tr(language, '网络连接较慢，请重新加载，或以门店实际供应为准。', 'Please reload, or check availability with the bar.')}
                   actionLabel={tr(language, '重新加载', 'Reload')}
                   onAction={() => void drinksQuery.refetch()}
                 />
-              ) : !hasAnyDrinks && !drinksQuery.isLoading ? (
+              ) : !hasAnyDrinks && !drinksQuery.isPending ? (
                 <EmptyState title={tr(language, '暂无公开酒款', 'No public beers')} body={tr(language, '这家酒吧当前还没有发布可展示的酒单。', 'This bar has not published any beers yet.')} />
               ) : (
                 <>

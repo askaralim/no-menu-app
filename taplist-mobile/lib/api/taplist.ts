@@ -27,7 +27,7 @@ export async function fetchPublicCities() {
   const { data, error } = await getTaplistSupabase().rpc('get_public_taplist_cities')
   if (error) throw error
   const payload = data as PublicTaplistCitiesRpc
-  if (!payload || payload.ok !== true) return []
+  if (payload?.ok !== true) throw new Error('City catalog unavailable')
   return payload.cities ?? []
 }
 

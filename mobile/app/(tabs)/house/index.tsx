@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   View,
   Text,
@@ -49,13 +49,23 @@ function roleLabel(r: string): string {
 }
 
 export default function HouseHubScreen() {
+  const { user, tenantId } = useAuth()
+  return <TenantHouseHub key={user?.id + ':' + tenantId} />
+}
+
+function TenantHouseHub() {
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
   const router = useRouter()
   const { user, tenantId, role, orderingEnabled, memberships, refreshMembership } = useAuth()
   const tenant = memberships.find((m) => m.tenant_id === tenantId) ?? null
   const canSwitchStore = memberships.length > 1
 
-  const [priceMode, setPriceMode] = useState<PublicPriceMode>('hide')
-  const [priceModeLoading, setPriceModeLoading] = useState(false)
+  const [priceMode, setPriceMode] = useState<PublicPriceMode | null>(null)
+  const [priceModeLoading, setPriceModeLoading] = useState(true)
   const [priceModeBusy, setPriceModeBusy] = useState(false)
   const [publicVisible, setPublicVisible] = useState(false)
   const [publicBusy, setPublicBusy] = useState(false)
@@ -71,11 +81,12 @@ export default function HouseHubScreen() {
     if (!tenantId) return
     setPriceModeLoading(true)
     try {
-      setPriceMode(await getTenantPublicPriceMode(tenantId))
+      const mode = await getTenantPublicPriceMode(tenantId)
+      if (mounted.current) setPriceMode(mode)
     } catch {
-      /* keep default */
+      if (mounted.current) setPriceMode(null)
     } finally {
-      setPriceModeLoading(false)
+      if (mounted.current) setPriceModeLoading(false)
     }
   }, [tenantId])
 
@@ -178,17 +189,19 @@ export default function HouseHubScreen() {
   }
 
   const applyPriceMode = async (mode: PublicPriceMode) => {
-    if (!tenantId || mode === priceMode || priceModeBusy) return
+    if (!mounted.current || !tenantId || priceMode === null || mode === priceMode || priceModeLoading || priceModeBusy) return
     setPriceModeBusy(true)
     const prev = priceMode
     setPriceMode(mode)
     try {
-      setPriceMode(await setTenantPublicPriceMode(tenantId, mode))
+      const saved = await setTenantPublicPriceMode(tenantId, mode)
+      if (mounted.current) setPriceMode(saved)
     } catch (e: any) {
+      if (!mounted.current) return
       setPriceMode(prev)
       Alert.alert('无法更新', e?.message || '请重试')
     } finally {
-      setPriceModeBusy(false)
+      if (mounted.current) setPriceModeBusy(false)
     }
   }
 
@@ -326,13 +339,16 @@ export default function HouseHubScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.linkTitle}>价格展示</Text>
               <Text style={styles.linkSub}>
-                {priceMode === 'show' ? '顾客可见杯型与价格' : '顾客看不到价格与杯型（默认）'}
+                {priceMode === null ? (priceModeLoading ? '正在读取价格设置…' : '价格设置读取失败') : priceMode === 'show' ? '顾客可见杯型与价格' : '顾客看不到价格与杯型（默认）'}
               </Text>
             </View>
             {priceModeLoading || priceModeBusy ? (
               <ActivityIndicator size="small" color={THEME.gold} />
             ) : null}
           </View>
+          {priceMode === null && !priceModeLoading && (
+            <TouchableOpacity onPress={() => void fetchPriceMode()}><Text style={styles.linkTitle}>重新读取价格设置</Text></TouchableOpacity>
+          )}
           <View style={styles.choiceRow}>
             {(
               [
@@ -344,7 +360,7 @@ export default function HouseHubScreen() {
               return (
                 <TouchableOpacity
                   key={opt.key}
-                  disabled={priceModeBusy || priceModeLoading}
+                  disabled={priceMode === null || priceModeBusy || priceModeLoading}
                   onPress={() => handlePriceModeChange(opt.key)}
                   style={[styles.choiceChip, active && styles.choiceChipActive]}
                 >

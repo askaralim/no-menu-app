@@ -10,6 +10,25 @@ import type { PublicTaplistCity } from '@/lib/types'
 
 const STORAGE_KEY = '@taplist/selected_city_v1'
 
+const CITY_DETAILS_KEY = '@taplist/selected_city_details_v1'
+
+function saveCity(city: PublicTaplistCity) {
+  return AsyncStorage.multiSet([[STORAGE_KEY, city.city], [CITY_DETAILS_KEY, JSON.stringify(city)]])
+}
+
+function restoreCity(name: string | null, details: string | null): PublicTaplistCity | null {
+  if (!name?.trim()) return null
+  if (details) {
+    try {
+      const city = JSON.parse(details)
+      if (city?.city === name && typeof city.label === 'string') return city
+    } catch { /* Older installations only stored the city name. */ }
+  }
+  return taplistCityMatches(name, DEFAULT_TAPLIST_CITY)
+    ? FALLBACK_CITY
+    : { ...FALLBACK_CITY, city: name, label: name }
+}
+
 const FALLBACK_CITY: PublicTaplistCity = {
   city: DEFAULT_TAPLIST_CITY,
   label: DEFAULT_TAPLIST_CITY_LABEL,
@@ -61,40 +80,25 @@ export function TaplistCityProvider({ children }: { children: ReactNode }) {
 
   const refreshCities = useCallback(async () => {
     const refreshId = ++refreshIdRef.current
-    let persistedCity: string | null = null
+    let restored: PublicTaplistCity | null = null
     try {
-      persistedCity = await AsyncStorage.getItem(STORAGE_KEY)
-    } catch {
-      persistedCity = null
-    }
-
+      const [[, name], [, details]] = await AsyncStorage.multiGet([STORAGE_KEY, CITY_DETAILS_KEY])
+      restored = restoreCity(name, details)
+    } catch { /* The remote catalog can still initialize the city. */ }
     if (refreshId !== refreshIdRef.current) return
-
-    if (!configured) {
-      setSelectedCity(FALLBACK_CITY)
-      setCities([])
-      setCityCatalogAvailable(false)
-      return
-    }
+    if (restored || !configured) setSelectedCity(current => current ?? restored ?? FALLBACK_CITY)
+    if (!configured) return
 
     try {
       const catalog = await fetchPublicCities()
-      const nextCity = pickCity(persistedCity, catalog)
-
       if (refreshId !== refreshIdRef.current) return
-
+      const nextCity = pickCity(restored?.city ?? null, catalog)
       setSelectedCity(nextCity)
       setCities(catalog)
       setCityCatalogAvailable(catalog.length > 0)
-
-      if (nextCity.city && !taplistCityMatches(nextCity.city, persistedCity)) {
-        await AsyncStorage.setItem(STORAGE_KEY, nextCity.city)
-      }
+      if (catalog.length) await saveCity(nextCity)
     } catch {
-      if (refreshId !== refreshIdRef.current) return
-      setSelectedCity(FALLBACK_CITY)
-      setCities([])
-      setCityCatalogAvailable(false)
+      if (refreshId === refreshIdRef.current) setSelectedCity(current => current ?? restored ?? FALLBACK_CITY)
     }
   }, [configured])
 
@@ -107,8 +111,9 @@ export function TaplistCityProvider({ children }: { children: ReactNode }) {
       const catalogCity = cities.find((candidate) => taplistCityMatches(candidate.city, city.city))
       if (!catalogCity) return
 
+      ++refreshIdRef.current
       setSelectedCity(catalogCity)
-      await AsyncStorage.setItem(STORAGE_KEY, catalogCity.city)
+      await saveCity(catalogCity)
     },
     [cities],
   )

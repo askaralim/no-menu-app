@@ -53,6 +53,7 @@ export function useDrinkLightController({ drinkId, tenantId }: Props) {
       setLastResult(result.created_venue ? result : null)
       setMessage(null)
       trackEvent('drink_light_succeeded', {
+        tenant_id: tenantId,
         created_drink: result.created_light,
         created_venue: result.created_venue,
       })

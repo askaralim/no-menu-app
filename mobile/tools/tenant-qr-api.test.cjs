@@ -23,11 +23,17 @@ function client(row, error = null) {
 const row = { qr_code: 'AGSH3YNG', image_path: 'tenant/qr/original.png' }
 test('uses original OSS URL without image transformations or legacy URL construction', async () => {
   const url = 'https://img.nomenuapp.com/prod/tenants/tenant/qr/original.png'
-  const c = client({ ...row, image_url: url })
+  const miniUrl = 'https://img.nomenuapp.com/prod/tenants/tenant/qr/weapp/release/code.jpg'
+  const c = client({ ...row, image_url: url, mini_program_code_url: miniUrl })
   const result = await c.api.getMyTenantQr('tenant')
   assert.equal(result.image_url, url)
+  assert.equal(result.mini_program_code_url, miniUrl)
   assert.equal(result.short_url, 'https://nomenuapp.com/q/AGSH3YNG')
   assert.equal(c.legacyReads(), 0)
+})
+test('normalizes an absent mini-program code to null', async () => {
+  const result = await client(row).api.getMyTenantQr('tenant')
+  assert.equal(result.mini_program_code_url, null)
 })
 test('preserves old RPC and unmigrated row compatibility', async () => {
   for (const image_url of [undefined, null, '']) {

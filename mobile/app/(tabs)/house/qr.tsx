@@ -26,6 +26,8 @@ import {
   saveImageUriToPhotoLibrary,
 } from '../../../lib/saveImageToPhotoLibrary'
 
+type QrAssetKind = 'web' | 'mini'
+
 export default function HouseQrScreen() {
   const { tenantId, memberships } = useAuth()
   const tenant = memberships.find((m) => m.tenant_id === tenantId) ?? null
@@ -33,8 +35,8 @@ export default function HouseQrScreen() {
 
   const [qrLink, setQrLink] = useState<TenantQrLink | null>(null)
   const [qrLoading, setQrLoading] = useState(false)
-  const [saveBusy, setSaveBusy] = useState(false)
-  const [shareBusy, setShareBusy] = useState(false)
+  const [saveBusy, setSaveBusy] = useState<QrAssetKind | null>(null)
+  const [shareBusy, setShareBusy] = useState<QrAssetKind | null>(null)
 
   const fetchQr = useCallback(async () => {
     if (!tenantId) {
@@ -98,19 +100,37 @@ export default function HouseQrScreen() {
     }
   }
 
-  const withLocalQrPng = async (): Promise<string | null> => {
-    if (!qrLink?.image_url) return null
-    return downloadRemoteImageToCache(qrLink.image_url, `no-menu-qr-${qrLink.qr_code}.png`)
+  const qrAsset = (kind: QrAssetKind) => {
+    if (!qrLink) return null
+    if (kind === 'mini') {
+      if (!qrLink.mini_program_code_url) return null
+      const isPng = qrLink.mini_program_code_url.toLowerCase().endsWith('.png')
+      return {
+        url: qrLink.mini_program_code_url,
+        fileName: `no-menu-mini-program-${qrLink.qr_code}.${isPng ? 'png' : 'jpg'}`,
+        mimeType: isPng ? 'image/png' : 'image/jpeg',
+        uti: isPng ? 'public.png' : 'public.jpeg',
+        title: '小程序码',
+      }
+    }
+    return {
+      url: qrLink.image_url,
+      fileName: `no-menu-web-qr-${qrLink.qr_code}.png`,
+      mimeType: 'image/png',
+      uti: 'public.png',
+      title: '网页二维码',
+    }
   }
 
-  const handleSaveQr = async () => {
+  const handleSaveQr = async (kind: QrAssetKind) => {
     if (!qrLink || saveBusy || shareBusy) return
-    setSaveBusy(true)
+    setSaveBusy(kind)
     try {
-      const uri = await withLocalQrPng()
-      if (!uri) throw new Error('二维码图片不可用')
+      const asset = qrAsset(kind)
+      if (!asset) throw new Error('二维码图片不可用')
+      const uri = await downloadRemoteImageToCache(asset.url, asset.fileName)
       await saveImageUriToPhotoLibrary(uri)
-      Alert.alert('已保存', '高清二维码已保存到相册')
+      Alert.alert('已保存', `${asset.title}已保存到相册`)
     } catch (e: any) {
       if (e instanceof PhotoLibraryPermissionError) {
         Alert.alert('无法保存', '请在系统设置中允许写入相册')
@@ -118,30 +138,31 @@ export default function HouseQrScreen() {
         Alert.alert('保存失败', e?.message || '请稍后重试')
       }
     } finally {
-      setSaveBusy(false)
+      setSaveBusy(null)
     }
   }
 
-  const handleShareQrImage = async () => {
+  const handleShareQrImage = async (kind: QrAssetKind) => {
     if (!qrLink || saveBusy || shareBusy) return
-    setShareBusy(true)
+    setShareBusy(kind)
     try {
       const available = await Sharing.isAvailableAsync()
       if (!available) {
         Alert.alert('无法分享', '当前设备不支持分享图片')
         return
       }
-      const uri = await withLocalQrPng()
-      if (!uri) throw new Error('二维码图片不可用')
+      const asset = qrAsset(kind)
+      if (!asset) throw new Error('二维码图片不可用')
+      const uri = await downloadRemoteImageToCache(asset.url, asset.fileName)
       await Sharing.shareAsync(uri, {
-        mimeType: 'image/png',
-        UTI: 'public.png',
-        dialogTitle: '分享门店二维码',
+        mimeType: asset.mimeType,
+        UTI: asset.uti,
+        dialogTitle: `分享${asset.title}`,
       })
     } catch (e: any) {
       Alert.alert('分享失败', e?.message || '请稍后重试')
     } finally {
-      setShareBusy(false)
+      setShareBusy(null)
     }
   }
 
@@ -184,13 +205,13 @@ export default function HouseQrScreen() {
         </View>
       </Card>
 
-      <SectionLabel>门店二维码</SectionLabel>
+      <SectionLabel>网页二维码</SectionLabel>
       <Card>
         {qrLoading ? (
           <ActivityIndicator color={THEME.gold} style={{ marginVertical: SPACING.lg }} />
         ) : qrLink ? (
           <>
-            <Text style={styles.cardLead}>扫码查看本店酒单，适合吧台或桌贴</Text>
+            <Text style={styles.cardLead}>任何相机或扫码工具都能打开，适合线下物料和微信以外的渠道。</Text>
             {!publicVisible ? (
               <Text style={styles.hint}>门店尚未公开。二维码可先保存，发布后顾客才能正常打开。</Text>
             ) : null}
@@ -206,24 +227,63 @@ export default function HouseQrScreen() {
                 label="保存"
                 variant="secondary"
                 icon="download-outline"
-                loading={saveBusy}
-                disabled={saveBusy || shareBusy}
-                onPress={() => void handleSaveQr()}
+                loading={saveBusy === 'web'}
+                disabled={!!saveBusy || !!shareBusy}
+                onPress={() => void handleSaveQr('web')}
                 style={styles.actionBtnWide}
               />
               <Button
                 label="分享"
                 variant="secondary"
                 icon="share-outline"
-                loading={shareBusy}
-                disabled={saveBusy || shareBusy}
-                onPress={() => void handleShareQrImage()}
+                loading={shareBusy === 'web'}
+                disabled={!!saveBusy || !!shareBusy}
+                onPress={() => void handleShareQrImage('web')}
                 style={styles.actionBtnWide}
               />
             </View>
           </>
         ) : (
           <Text style={styles.hint}>二维码尚未开通，请联系 No Menu</Text>
+        )}
+      </Card>
+
+      <SectionLabel>微信小程序码</SectionLabel>
+      <Card>
+        {qrLoading ? (
+          <ActivityIndicator color={THEME.gold} style={{ marginVertical: SPACING.lg }} />
+        ) : qrLink?.mini_program_code_url ? (
+          <>
+            <Text style={styles.cardLead}>微信扫码后直接进入本店小程序酒单，适合微信群、朋友圈和微信内物料。</Text>
+            {!publicVisible ? (
+              <Text style={styles.hint}>门店尚未公开。小程序码可先保存，发布后顾客才能正常查看。</Text>
+            ) : null}
+            <View style={styles.qrPreviewWrap}>
+              <Image source={{ uri: qrLink.mini_program_code_url }} style={styles.qrPreview} resizeMode="contain" />
+            </View>
+            <View style={styles.actionRow}>
+              <Button
+                label="保存"
+                variant="secondary"
+                icon="download-outline"
+                loading={saveBusy === 'mini'}
+                disabled={!!saveBusy || !!shareBusy}
+                onPress={() => void handleSaveQr('mini')}
+                style={styles.actionBtnWide}
+              />
+              <Button
+                label="分享"
+                variant="secondary"
+                icon="share-outline"
+                loading={shareBusy === 'mini'}
+                disabled={!!saveBusy || !!shareBusy}
+                onPress={() => void handleShareQrImage('mini')}
+                style={styles.actionBtnWide}
+              />
+            </View>
+          </>
+        ) : (
+          <Text style={styles.hint}>小程序码尚未开通，请联系 No Menu</Text>
         )}
       </Card>
     </Screen>

@@ -34,11 +34,12 @@ async function harness({ backlog = 0, request } = {}) {
   }
   const module = { exports: {} }
   vm.runInNewContext(compiled, { module, exports: module.exports, require: k => { if (!(k in mocks)) throw Error(k); return mocks[k] },
-    Date: Clock, setTimeout: (fn, delay) => { const key = ++timerId; timers.set(key, { fn, at: now + delay }); return key },
+    __DEV__: false, Date: Clock, setTimeout: (fn, delay) => { const key = ++timerId; timers.set(key, { fn, at: now + delay }); return key },
     clearTimeout: key => timers.delete(key), setInterval: () => 0,
   })
   const api = module.exports
   await api.initializeIntelligence(true)
+  api.setIntelligenceLanguage('zh')
   api.setIntelligenceCities([{ source_city: 'Shanghai', city_code: 'shanghai' }])
   await settle()
   async function advance(ms) {
@@ -58,14 +59,14 @@ async function harness({ backlog = 0, request } = {}) {
   }
 }
 
-test('short batch deadline is not postponed by continuing clicks; 20 events flush immediately', async () => {
+test('short batch deadline is not postponed by continuing clicks; 20 events schedule immediate background flush', async () => {
   const h = await harness()
   h.enqueue(); await h.advance(2000); h.enqueue(); await h.advance(999)
   assert.equal(h.events().length, 0)
   await h.advance(1)
   assert.equal(h.events()[0].body.events.length, 2)
   for (let n = 0; n < 20; n++) h.enqueue()
-  await settle()
+  await h.advance(0)
   assert.equal(h.events()[1].body.events.length, 20)
 })
 
@@ -163,6 +164,55 @@ test('foreground and enqueue triggers do not duplicate an in-flight batch', asyn
   assert.equal(h.events().length, 1)
   pending.resolve(); await settle()
   assert.equal(peak, 1)
-  assert.deepEqual(h.events().map(c => c.body.events.length), [20, 20, 5])
-  assert.equal(new Set(h.events().flatMap(c => c.body.events.map(e => e.event_id))).size, 45)
+  assert.deepEqual(h.events().map(c => c.body.events.length), [20, 20, 7])
+  assert.equal(h.events().flatMap(c=>c.body.events).filter(e=>e.event_name==='consumer_visit').length,1)
+  assert.equal(h.events().flatMap(c=>c.body.events).filter(e=>e.event_name==='consumer_open').length,1)
+  assert.equal(new Set(h.events().flatMap(c => c.body.events.map(e => e.event_id))).size, 47)
+})
+
+test('visits record anonymous foreground, dedupe same session/day and stop with consent',async()=>{
+  const h=await harness()
+  assert.equal(h.api.recordConsumerVisit(),true)
+  assert.equal(h.api.recordConsumerVisit(),false)
+  await h.advance(3000)
+  assert.equal(h.events()[0].body.events[0].event_name,'consumer_visit')
+  assert.equal(h.events()[0].body.events[0].environment,'release')
+  assert.equal(h.events()[0].body.events[0].language,'zh')
+  assert.equal(h.identities().length,0)
+  h.api.setIntelligenceLanguage('en')
+  assert.equal(h.api.recordConsumerVisit(),true)
+  await h.advance(3000)
+  assert.equal(h.events()[1].body.events[0].language,'en')
+  h.api.setIntelligenceLanguage('zh')
+  assert.equal(h.api.recordConsumerVisit(),false)
+  await h.api.setIntelligenceConsent(false)
+  assert.equal(h.api.recordConsumerVisit(),false)
+})
+test('midnight visit keeps the session; background emits nothing; login uses new evidence',async()=>{
+  const h=await harness()
+  h.api.recordConsumerVisit();await h.advance(3000)
+  const first=h.events()[0].body.events[0]
+  await h.advance(86400000)
+  assert.equal(h.api.recordConsumerVisit(),true)
+  await h.advance(3000)
+  assert.equal(h.events()[1].body.events[0].session_id,first.session_id)
+  await h.changeApp('background');assert.equal(h.api.recordConsumerVisit(),false)
+  await h.changeApp('active');await h.login()
+  assert.equal(h.api.recordConsumerVisit(),true)
+  await h.advance(3000)
+  assert.notEqual(h.events().at(-1).body.events.at(-1).session_id,first.session_id)
+})
+
+test('foreground opens are not route/visit counts; unknown and failed transports remain soft',async()=>{
+  const h=await harness({request:()=>{throw Error('offline')}})
+  h.api.recordConsumerOpen(); h.api.recordConsumerOpen(); h.api.recordConsumerVisit()
+  await h.advance(3000)
+  assert.equal(h.events()[0].body.events.filter(e=>e.event_name==='consumer_open').length,1)
+  await h.changeApp('background');await h.changeApp('active')
+  h.api.recordConsumerAction('tap_succeeded',{created_drink:false,created_venue:false,token:'secret'})
+  await h.advance(60000)
+  const persisted=JSON.parse(h.storage.get(h.key)).events
+  assert.equal(persisted.filter(e=>e.event_name==='consumer_open').length,2)
+  const tap=persisted.find(e=>e.event_name==='consumer_action')
+  assert.equal(tap.created_drink,false); assert.equal(tap.token,undefined)
 })

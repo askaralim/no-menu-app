@@ -56,7 +56,9 @@ test('operator maintenance against isolated PostgreSQL', async t => {
     const receipts = (await pool.query('SELECT * FROM ci.event_receipts')).rows
     assert.equal(receipts.find(r => r.event_id === id).session_id, session)
     assert.equal(receipts.find(r => r.event_id === orphan).session_id, null)
-    assert.equal((await pool.query('SELECT version FROM ci.schema_migrations')).rowCount, 5)
+    // Migration 006 already belongs to the deployed Admin report baseline.
+    assert.deepEqual((await pool.query('SELECT version FROM ci.schema_migrations ORDER BY version')).rows.map(r=>r.version),
+      ['001_initial','002_assisted_visits','003_data_maintenance','004_e1_withdrawals','005_e1_routing','006_admin_report'])
   })
   const n = async (table, where = 'true', args = []) => Number((await pool.query(`SELECT count(*) AS n FROM ci.${table} WHERE ${where}`, args)).rows[0].n)
   const publish = (raw, scope, at) => publishProjection(pool, prepareExport(raw, scope, config, at))

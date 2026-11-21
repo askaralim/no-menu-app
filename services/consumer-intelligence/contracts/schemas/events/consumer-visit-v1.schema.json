@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.nomenu.invalid/v1/events/consumer-visit-v1.schema.json",
+  "allOf": [
+    {
+      "$ref": "./envelope.schema.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "event_name": {
+          "const": "consumer_visit"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "environment": {
+          "enum": [
+            "release",
+            "trial",
+            "develop"
+          ]
+        },
+        "language": {
+          "enum": [
+            "zh",
+            "en"
+          ]
+        }
+      },
+      "required": [
+        "event_name",
+        "schema_version",
+        "environment"
+      ]
+    }
+  ],
+  "unevaluatedProperties": false
+}

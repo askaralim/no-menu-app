@@ -1,7 +1,9 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { Image, Platform, StyleSheet, Text, View } from 'react-native'
 import ViewShot from 'react-native-view-shot'
+import { normalizePosterCapture } from '../../lib/posterCapture'
 import type { DraftDrink } from '../../lib/taplistOwnerApi'
+import { PUBLIC_STATUS_LABELS } from '../../lib/taplistTheme'
 import {
   breweryName,
   displayDrinkName,
@@ -194,7 +196,11 @@ export const TonightSharePoster = forwardRef<TonightSharePosterHandle, Props>(
     }
 
     useImperativeHandle(ref, () => ({
-      capture: async () => (await shotRef.current?.capture?.()) ?? undefined,
+      capture: async () => {
+        const uri = await shotRef.current?.capture?.()
+        if (!uri) return undefined
+        return normalizePosterCapture(uri, CAPTURE_WIDTH, CAPTURE_HEIGHT, 'png')
+      },
     }))
 
     const rows = useMemo(
@@ -213,7 +219,12 @@ export const TonightSharePoster = forwardRef<TonightSharePosterHandle, Props>(
     return (
       <ViewShot
         ref={shotRef}
-        options={{ format: 'png', quality: 1, width: CAPTURE_WIDTH, height: CAPTURE_HEIGHT }}
+        options={{
+          format: 'png',
+          quality: 1,
+          width: CAPTURE_WIDTH,
+          height: CAPTURE_HEIGHT,
+        }}
       >
         <View collapsable={false} style={styles.poster}>
           <View style={styles.header}>
@@ -258,6 +269,11 @@ export const TonightSharePoster = forwardRef<TonightSharePosterHandle, Props>(
                   <Text style={styles.singleName} numberOfLines={2}>
                     {displayDrinkName(rows[0].drink)}
                   </Text>
+                  {rows[0].drink.public_status !== 'available' ? (
+                    <Text style={[styles.singleStatus, { color: STATUS_TEXT_COLORS[rows[0].drink.public_status] }]}>
+                      {PUBLIC_STATUS_LABELS[rows[0].drink.public_status]}
+                    </Text>
+                  ) : null}
                   <Text style={styles.singleMeta} numberOfLines={1}>
                     {styleAndAbvValue(rows[0].drink) || ' '}
                   </Text>
@@ -319,14 +335,28 @@ export const TonightSharePoster = forwardRef<TonightSharePosterHandle, Props>(
                     >
                       {breweryName(drink)}
                     </Text>
-                    <Text
-                      style={[styles.drinkName, { fontSize: type.name, lineHeight: type.nameLH }]}
-                      numberOfLines={type.nameLines}
-                      adjustsFontSizeToFit={type.nameLines === 1}
-                      minimumFontScale={0.68}
-                    >
-                      {displayDrinkName(drink)}
-                    </Text>
+                    <View style={styles.nameRow}>
+                      <Text
+                        style={[styles.drinkName, { fontSize: type.name, lineHeight: type.nameLH }]}
+                        numberOfLines={type.nameLines}
+                        adjustsFontSizeToFit={type.nameLines === 1}
+                        minimumFontScale={0.68}
+                      >
+                        {displayDrinkName(drink)}
+                      </Text>
+                      {drink.public_status !== 'available' ? (
+                        <Text style={[
+                          styles.status,
+                          {
+                            color: STATUS_TEXT_COLORS[drink.public_status],
+                            fontSize: Math.max(7, type.meta - 1),
+                            lineHeight: Math.max(10, type.metaLH - 1),
+                          },
+                        ]}>
+                          {PUBLIC_STATUS_LABELS[drink.public_status]}
+                        </Text>
+                      ) : null}
+                    </View>
                     <Text
                       style={[styles.meta, { fontSize: type.meta, lineHeight: type.metaLH }]}
                       numberOfLines={1}
@@ -392,6 +422,13 @@ const RELEASE_RED = '#B94A31'
 const RULE = '#DDDAD4'
 const FOOTER_GRAY = '#89857E'
 const FRAME_RULE = 'rgba(119,115,107,0.58)'
+const STATUS_TEXT_COLORS: Record<DraftDrink['public_status'], string> = {
+  new: ACCENT,
+  available: FOOTER_GRAY,
+  low: '#A26A38',
+  sold_out: FOOTER_GRAY,
+  coming_soon: '#5C7188',
+}
 
 const styles = StyleSheet.create({
   poster: {
@@ -512,6 +549,13 @@ const styles = StyleSheet.create({
     lineHeight: 21,
     marginTop: 1,
   },
+  singleStatus: {
+    alignSelf: 'flex-start',
+    marginTop: 3,
+    fontFamily: SANS_FONT,
+    fontSize: 8,
+    lineHeight: 10,
+  },
   singleMeta: {
     color: INK,
     fontFamily: SANS_FONT,
@@ -541,7 +585,9 @@ const styles = StyleSheet.create({
     marginTop: 7,
   },
   brewery: { color: ACCENT, fontFamily: SANS_FONT },
-  drinkName: { color: INK, fontFamily: SANS_MEDIUM_FONT, marginTop: 1 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 1 },
+  drinkName: { flex: 1, minWidth: 0, color: INK, fontFamily: SANS_MEDIUM_FONT },
+  status: { flexShrink: 0, fontFamily: SANS_FONT },
   meta: { color: INK, fontFamily: SANS_FONT, marginTop: 1 },
   description: { color: 'rgba(23,21,18,0.75)', fontFamily: SANS_FONT, marginTop: 2 },
   prices: { color: ACCENT, fontFamily: SANS_FONT, marginTop: 3, maxWidth: '100%' },

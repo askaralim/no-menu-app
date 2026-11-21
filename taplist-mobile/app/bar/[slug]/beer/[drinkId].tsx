@@ -1,12 +1,14 @@
 import FontAwesome from '@expo/vector-icons/FontAwesome'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntelligenceDetail } from '@/lib/useIntelligenceDetail'
 import { type Href, router, useLocalSearchParams } from 'expo-router'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { AtmosphereImage } from '@/components/taplist/AtmosphereImage'
+import { RefreshNotice } from '@/components/taplist/RefreshNotice'
+import { withOssImageStyle } from '@/lib/ossImageUrl'
 import { BackButton } from '@/components/taplist/BackButton'
 import { BeerRoadmapSection } from '@/components/taplist/BeerRoadmapSection'
 import { DrinkLightAction, DrinkLightFeedback, useDrinkLightController } from '@/components/taplist/DrinkLightSection'
@@ -21,7 +23,8 @@ import { displayServingOptions, formatPrimaryBrewery, localizeServingLabel } fro
 import { fetchPublicDrink } from '@/lib/api/taplist'
 import { getMyDrinkInsights, getMyDrinkState } from '@/lib/api/drinkLog'
 import { useTaplistSupabaseReady } from '@/lib/useTaplistSupabaseReady'
-import type { PublicDrinkRow, PublicProductVenue, PublicServingOption, PublicTenantDetail } from '@/lib/types'
+import { partitionPublicDrinks } from '@/lib/types'
+import type { PublicDrinkRow, PublicProductVenue, PublicServingOption, PublicTaplistDrinksRpc, PublicTaplistTenantRpc, PublicTenantDetail } from '@/lib/types'
 import { localizedLocation, tr, useLanguage } from '@/lib/i18n'
 import { localizeBeerStyle } from '@/lib/styleLocalization'
 
@@ -45,10 +48,27 @@ export default function BeerDetailScreen() {
     enabled: configured && !!slug && !!drinkId,
   })
 
+  const queryClient = useQueryClient()
+  const listPreview = useMemo(() => {
+    const bar = queryClient.getQueryData<PublicTaplistTenantRpc>(['taplist', 'tenant', slug])
+    if (!bar?.ok || bar.tenant.slug !== slug) return null
+    const list = queryClient.getQueryData<PublicTaplistDrinksRpc>(['taplist', 'drinks', bar.tenant.id])
+    if (!list?.ok) return null
+    const row = partitionPublicDrinks(list).allForLookup.find(item => item.id === drinkId)
+    return row ? { tenant: bar.tenant, drink: row } : null
+  }, [queryClient, slug, drinkId])
+
   const detailResult = detailQuery.data
-  const tenant = detailResult?.ok ? detailResult.tenant : null
-  const drink = detailResult?.ok ? detailResult.drink : null
-  useIntelligenceDetail('beer_opened', { tenant_id: tenant?.id, source_drink_id: drink?.id, product_id: drink?.product_id }, fromPush === '1' ? 'push' : 'direct')
+  const confirmed = detailResult?.ok ? detailResult : null
+  const visible = detailResult === undefined && configured ? listPreview : confirmed
+  const tenant = visible?.tenant
+  const drink = visible?.drink
+  const thumbnail = useMemo(() => {
+    if (!drink?.image_url || drink.image_url !== listPreview?.drink.image_url) return undefined
+    const uri = withOssImageStyle(drink.image_url, 'nm-thumb')
+    return uri ? { uri } : undefined
+  }, [drink?.image_url, listPreview])
+  useIntelligenceDetail('beer_opened', { tenant_id: confirmed?.tenant.id, source_drink_id: confirmed?.drink.id, product_id: confirmed?.drink.product_id }, fromPush === '1' ? 'push' : 'direct')
   const primaryBreweryName = drink
     ? formatPrimaryBrewery(drink.beer?.brewery, drink.brand_name)
     : null
@@ -67,7 +87,7 @@ export default function BeerDetailScreen() {
     .filter((brewery) => brewery && brewery !== primaryBreweryName)
     .slice(0, 3)
   const artworkUrl = drink?.image_url
-  const servingOptions = drink ? displayServingOptions(drink.serving_options) : []
+  const servingOptions = confirmed ? displayServingOptions(confirmed.drink.serving_options) : []
   const servingGroups = groupServingOptions(servingOptions)
   const metadata = drink ? beerMetadata(drink, language) : []
   const productVenues = detailResult?.ok
@@ -77,13 +97,13 @@ export default function BeerDetailScreen() {
         ? [sourceVenue(tenant, drink)]
         : []
     : []
-  const isResolvingDrink = configured && detailQuery.isLoading
+  const isResolvingDrink = configured && detailQuery.isPending && !drink
   const drinkLogStateQuery = useQuery({
     queryKey: ['drink-log', 'state', drink?.id],
     queryFn: () => getMyDrinkState(drink!.id),
     enabled: Boolean(drink?.id),
   })
-  const canSaveBeer = Boolean(tenant && drink && !isSavingBeer && !drinkLogStateQuery.isLoading)
+  const canSaveBeer = Boolean(confirmed && !isSavingBeer && !drinkLogStateQuery.isPending)
   const drinkLightController = useDrinkLightController({
     drinkId: drink?.id ?? '',
     tenantId: tenant?.id ?? '',
@@ -100,19 +120,16 @@ export default function BeerDetailScreen() {
 
   useEffect(() => {
     if (fromPush !== '1' || isResolvingDrink || !configured) return
-    if (
-      detailQuery.isError ||
-      (detailResult?.ok === false && detailResult.code.startsWith('tenant_'))
-    ) {
+    if (detailResult?.ok === false && detailResult.code.startsWith('tenant_')) {
       router.replace('/')
     } else if (detailResult?.ok === false) {
       router.replace(`/bar/${slug}?fromPush=1`)
     }
-  }, [configured, detailQuery.isError, detailResult, fromPush, isResolvingDrink, slug])
+  }, [configured, detailResult, fromPush, isResolvingDrink, slug])
 
   const handlePreviewBeerImage = async () => {
-    if (!tenant || !drink || isSavingBeer) return
-    if (drinkLogStateQuery.isLoading) return
+    if (!confirmed || isSavingBeer) return
+    if (drinkLogStateQuery.isPending) return
     if (drinkLogStateQuery.isError) {
       Alert.alert(tr(language, '暂时无法生成图片', 'Unable to create image'), tr(language, '无法确认这款酒的喝过状态，请稍后重试。', 'Unable to confirm your beer history. Please try again.'))
       void drinkLogStateQuery.refetch()
@@ -136,7 +153,7 @@ export default function BeerDetailScreen() {
   return (
     <View style={styles.screen}>
       <BackButton />
-      {tenant && drink ? (
+      {confirmed ? (
         <Pressable
           accessibilityLabel={tr(language, '分享酒款图片', 'Share beer image')}
           hitSlop={10}
@@ -161,7 +178,7 @@ export default function BeerDetailScreen() {
         onReviewTonight={handleReviewTonight}
       />
       <ShareImagePreviewModal uri={beerPreviewUri} onClose={() => setBeerPreviewUri(null)} />
-      {tenant && drink ? (
+      {confirmed ? (
         <Pressable
           accessibilityLabel={tr(language, '保存酒款图片', 'Save beer image')}
           hitSlop={10}
@@ -184,16 +201,22 @@ export default function BeerDetailScreen() {
         style={styles.screen}
         contentContainerStyle={artworkUrl ? styles.scrollContent : [styles.paddedContent, { paddingTop: insets.top + spacing.xxxl, paddingBottom: spacing.xxl }]}>
         {artworkUrl ? (
-          <AtmosphereImage source={artworkUrl} ossStyle="nm-detail" aspectRatio={1} overlayOpacity={0.18} scrimOpacity={1} topScrimOpacity={0.58} borderRadius={0} />
+          <AtmosphereImage source={artworkUrl} placeholder={thumbnail} ossStyle="nm-detail" aspectRatio={1} overlayOpacity={0.18} scrimOpacity={1} topScrimOpacity={0.58} borderRadius={0} />
         ) : null}
 
         <View style={artworkUrl ? styles.paddedContent : undefined}>
-          {!artworkUrl && drink ? (
+          {!artworkUrl && confirmed && drink ? (
             <CachedImage
               accessibilityLabel={tr(language, `${drink.name}默认酒款图片`, `Default artwork for ${localized(drink.name, drink.name_en)}`)}
               source={defaultBeerArtwork}
               style={styles.fallbackHero}
             />
+          ) : null}
+          {detailQuery.isError && detailResult?.ok !== false ? (
+            <RefreshNotice message={drink
+              ? tr(language, '详情刷新失败，显示上次资料', 'Showing the last beer details')
+              : tr(language, '暂时无法加载酒款', 'Unable to load beer')}
+              busy={detailQuery.isFetching} onRetry={() => void detailQuery.refetch()} />
           ) : null}
           {!configured ? (
             <EmptyState title={tr(language, '尚未连接酒单服务', 'Taplist service is not connected')} body={tr(language, '请配置 Supabase 环境变量后查看实时公开酒单。', 'Configure Supabase to view live public taplists.')} />
@@ -202,11 +225,9 @@ export default function BeerDetailScreen() {
               <ActivityIndicator color={palette.amber} />
               <Text style={styles.loadingText}>{tr(language, '正在加载酒款...', 'Loading beer...')}</Text>
             </View>
-          ) : detailQuery.isError ? (
-            <EmptyState title={tr(language, '暂时无法加载酒款', 'Unable to load beer')} body={tr(language, '请稍后重试，或以门店实际供应为准。', 'Please try again, or check availability with the bar.')} />
           ) : detailResult?.ok === false && detailResult.code.startsWith('tenant_') ? (
             <EmptyState title={tr(language, '找不到这家酒吧', 'Bar not found')} body={tr(language, '该酒吧可能尚未发布公开酒单，或链接已经失效。', 'This bar may not have a public taplist, or the link has expired.')} />
-          ) : detailResult?.ok === false || (!drink && !detailQuery.isLoading) ? (
+          ) : detailResult?.ok === false || (!drink && !detailQuery.isPending && !detailQuery.isError) ? (
             <EmptyState title={tr(language, '找不到这款酒', 'Beer not found')} body={tr(language, '这款酒可能已经下架，或不再公开展示。', 'This beer may be off tap or no longer public.')} />
           ) : drink ? (
             <>
@@ -232,27 +253,29 @@ export default function BeerDetailScreen() {
                     </View>
                   ) : null}
                 </View>
-                <View style={styles.detailActions}>
-                  <SupplyStatus status={drink.public_status} />
-                  <DrinkLightAction
-                    controller={drinkLightController}
-                    onOpenHistory={drinkLightController.state?.light_id
-                      ? () => router.push(`/drink-log/${drinkLightController.state!.light_id}` as Href)
-                      : undefined}
-                  />
-                  {drinkLightController.state?.is_lit &&
-                  !drinkLightController.state.is_current_venue_lit &&
-                  drinkLightController.state.light_id ? (
-                    <Pressable
-                      accessibilityRole="link"
-                      accessibilityLabel={tr(language, '查看 TAP 记录', 'View TAP history')}
-                      onPress={() => router.push(`/drink-log/${drinkLightController.state!.light_id}` as Href)}
-                      style={({ pressed }) => [styles.historyTextLink, pressed && styles.drinkHistoryLinkPressed]}>
-                      <Text style={styles.historyTextLinkLabel}>{tr(language, 'TAP 记录', 'TAP history')}</Text>
-                      <FontAwesome name="angle-right" size={13} color={palette.faint} />
-                    </Pressable>
-                  ) : null}
-                </View>
+                {confirmed ? (
+                  <View style={styles.detailActions}>
+                    <SupplyStatus status={drink.public_status} />
+                    <DrinkLightAction
+                      controller={drinkLightController}
+                      onOpenHistory={drinkLightController.state?.light_id
+                        ? () => router.push(`/drink-log/${drinkLightController.state!.light_id}` as Href)
+                        : undefined}
+                    />
+                    {drinkLightController.state?.is_lit &&
+                    !drinkLightController.state.is_current_venue_lit &&
+                    drinkLightController.state.light_id ? (
+                      <Pressable
+                        accessibilityRole="link"
+                        accessibilityLabel={tr(language, '查看 TAP 记录', 'View TAP history')}
+                        onPress={() => router.push(`/drink-log/${drinkLightController.state!.light_id}` as Href)}
+                        style={({ pressed }) => [styles.historyTextLink, pressed && styles.drinkHistoryLinkPressed]}>
+                        <Text style={styles.historyTextLinkLabel}>{tr(language, 'TAP 记录', 'TAP history')}</Text>
+                        <FontAwesome name="angle-right" size={13} color={palette.faint} />
+                      </Pressable>
+                    ) : null}
+                  </View>
+                ) : null}
               </View>
 
               <DrinkLightFeedback controller={drinkLightController} />
@@ -328,7 +351,7 @@ export default function BeerDetailScreen() {
               </View>
             ) : null}
 
-            <BeerRoadmapSection startTenantId={tenant?.id} enabled={configured} />
+            <BeerRoadmapSection startTenantId={confirmed?.tenant.id} enabled={configured && !!confirmed} />
 
             <View style={styles.complianceFooter}>
               <Text style={styles.complianceText}>{language === 'en' ? TAPLIST_LEGAL_DISCLAIMER_EN : TAPLIST_LEGAL_DISCLAIMER}</Text>
@@ -337,9 +360,9 @@ export default function BeerDetailScreen() {
         ) : null}
         </View>
       </ScrollView>
-      {tenant && drink ? (
+      {confirmed ? (
         <View pointerEvents="none" style={styles.shareableCanvas}>
-          <ShareableBeerImage ref={shareableRef} tenant={tenant} drink={drink} litAt={drinkLogStateQuery.data?.is_lit ? drinkLogStateQuery.data.first_lit_at : null} />
+          <ShareableBeerImage ref={shareableRef} tenant={confirmed.tenant} drink={confirmed.drink} litAt={drinkLogStateQuery.data?.is_lit ? drinkLogStateQuery.data.first_lit_at : null} />
         </View>
       ) : null}
       {isSavingBeer ? (

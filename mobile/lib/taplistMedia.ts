@@ -206,6 +206,17 @@ export async function uploadDrinkImageFromAsset(
   return uploadTaplistImageFromAsset(path, asset)
 }
 
+/** Path: prod/tenants/{tenantId}/covers/{uploadId}.jpg */
+export async function uploadTenantCoverImageFromAsset(
+  tenantId: string,
+  asset: LocalImageAsset,
+): Promise<string> {
+  const mime = assertImageAsset(asset)
+  const ext = extensionForMime(mime)
+  const path = `prod/tenants/${tenantId}/covers/${createUploadId()}.${ext}`
+  return uploadTaplistImageFromAsset(path, asset)
+}
+
 /**
  * Path: prod/events/{tenantId}/{eventId}/{uploadId}.jpg
  */

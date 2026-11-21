@@ -5,11 +5,16 @@ import { Platform } from 'react-native'
 import { getTaplistSupabase } from '@/lib/supabase'
 import type { AccountProtectionState } from '@/lib/types'
 
+export async function readDrinkLogSession() {
+  const { data, error } = await getTaplistSupabase().auth.getSession()
+  if (error) throw error
+  return data.session
+}
+
 export async function ensureDrinkLogSession() {
+  const session = await readDrinkLogSession()
+  if (session) return session
   const client = getTaplistSupabase()
-  const { data: sessionData, error: sessionError } = await client.auth.getSession()
-  if (sessionError) throw sessionError
-  if (sessionData.session) return sessionData.session
 
   const { data, error } = await client.auth.signInAnonymously()
   if (error) throw error

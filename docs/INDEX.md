@@ -1,10 +1,14 @@
 # Documentation index (source of truth)
 
-Last updated: 2026-11-11（小程序1.5.0审核通过并已正式发布；Taplist生产OTA已获用户验收）。
+Last updated: 2026-11-21（小程序线上 `1.5.3`）。
+
+**当前发布状态（2026-11-21）：** 产品负责人确认微信小程序 `1.5.3` 已通过审核并正式上线，上一线上版本为 `1.5.2`。见 [1.5.3 发布记录](../../no-menu-miniprogram/docs/releases/2026-11-21-v1.5.3.md)。ECS 新采集契约与公开网页已发布；Web Admin 由用户发布，Taplist 新一轮 OTA 尚未确认发布。下方早期日期的阶段记录不替代本条当前状态。
 
 **2026-11-12 本地新增：** Web Admin「行为与 Feed 看板」包含发现与门店、Feed 与 TAP、数据质量三个视图。2026-11-13用户批准提交推送；Admin 托管发布结果待确认，ECS接口及数据库迁移尚未部署。权限、指标口径和部署步骤见 [内部看板](../services/consumer-intelligence/ADMIN_DASHBOARD.md)。
 
 Use this file to find the **canonical** doc for a topic. Prefer current ops docs over design-era `docs/` archives.
+
+**2026-11-20 发布后收尾：** 核心 Taplist OTA / 小程序 1.5.1 已发布；冻结推荐与视觉主逻辑，本地新功能暂缓发布。最新状态见 [11/18 状态报告（含 5 条英文勘误）](CURRENT_RELEASE_READINESS_2026-11-18.md)，后续验收只跟踪 [Release Stabilization 收尾清单](RELEASE_STABILIZATION_2026-11-20.md)。清单建立不代表修复已完成。
 
 Consumer beer-list UI: [统一视觉与复用约定](CONSUMER_BEER_LIST_UI.md). New Feed / brewery / bar lists must reuse the client’s shared beer-row styles.
 
@@ -18,11 +22,11 @@ Consumer Product Pool 英文风格从数据库写入、Supabase RPC、ECS Feed �
 
 **跨端交付约定：** 小程序全部相关功能测试确认后，完整同步到Taplist，再逐项复验。服务地址/开放范围、request/response、认证、Feed/Reason、事件与异常处理统一见 [客户端接入手册](../services/consumer-intelligence/CLIENT_INTEGRATION.md)；手册与OpenAPI、Schema、可执行样例必须随实现同步保留。
 
-**最新确认（2026-11-11）：** 2026-11-11（Asia/Shanghai），用户确认小程序1.5.0已通过微信审核并正式发布，取代1.4.0；精确发布时间以微信后台记录为准。Taplist生产OTA及用户验收状态保持不变。Feed与活动采集正式开关已开启；此前295/295预检及ECS接收、去重、入库证据保留原日期。本次仅同步发布状态，不将发布确认等同于新增逐项测试或正式版事件对账。
+**最新确认（2026-11-13）：** 用户确认本轮功能完成，小程序 `1.5.1` 已正式上线并取代 `1.5.0`。Taplist 对应功能已随 production OTA group `756d0c78-7371-4829-87af-e1ef29e3fba5` 发布。生产只读复核确认 tenant 旗标字段、8 个 V2 RPC 和国家代码回填结果已生效；仅剩 1 家酒厂缺少国家代码，83 个 tenant 中已有 2 个开启旗标。
 
-**6×6 联名活动收口（2026-11-10）：** Taplist 首页入口、活动内容及全部图片展示已 OTA，并由用户确认验证完成；线上护照、打卡及活动海报仍以小程序为主。正式活动码已生成、上传并写入数据库，固定短码 `8b60ed3b`，海报码 scene 为 `p_8b60ed3b`；不再列为待创建。ECS 已核对17条真实 trial 操作入库；小程序已于2026-11-11确认发布，正式码真机扫码和 release 来源验收仍待完成。后台维护边界及证据见 [活动采集与正式码记录](../services/consumer-intelligence/CAMPAIGN_ANALYTICS.md#正式活动码与后台维护2026-11-10)，小程序状态见 [1.5.0 发布记录](../../no-menu-miniprogram/docs/releases/2026-11-10-consumer-localization-feed-candidate.md)。
+**6×6 联名活动收口（2026-11-10）：** Taplist 首页入口、活动内容及全部图片展示已 OTA，并由用户确认验证完成；线上护照、打卡及活动海报仍以小程序为主。正式活动码已生成、上传并写入数据库，固定短码 `8b60ed3b`，海报码 scene 为 `p_8b60ed3b`；不再列为待创建。ECS 已核对17条真实 trial 操作入库；当前正式小程序版本为 `1.5.1`。后台维护边界及证据见 [活动采集与正式码记录](../services/consumer-intelligence/CAMPAIGN_ANALYTICS.md#正式活动码与后台维护2026-11-10)，历史发布记录见 [1.5.0 发布记录](../../no-menu-miniprogram/docs/releases/2026-11-10-consumer-localization-feed-candidate.md)。
 
-**OTA 后本地增量（待发布）：** Taplist TAP 文案与紧凑按钮已和小程序统一；酒厂关联改为 company ID 优先、旧名称回退，tenant 可通过默认关闭的开关让 V2 RPC 返回“旗标 + 酒厂”的展示名；酒吧酒款列表补齐城市优先/国家回退的产地信息，酒款详情标题缩小为 `36/43`。功能 migration 与 133 家酒厂国家代码回填 migration 已准备但尚未部署，Taplist production OTA 也尚未执行。发布顺序、命令和验证边界以 [OTA 发布记录](../taplist-mobile/docs/OTA_CANDIDATE_2026-11-10.md#post-ota-local-changes--not-published) 为准。
+**酒厂身份与展示增量（已完成）：** Taplist TAP 文案与紧凑按钮已和小程序统一；酒厂关联使用 company ID 优先、旧名称回退，tenant 可通过默认关闭的开关让 V2 RPC 返回“旗标 + 酒厂”的展示名；酒吧酒款列表已补齐城市优先/国家回退的产地信息，酒款详情标题为 `36/43`。Taplist 和小程序发布状态及数据库验证边界见 [OTA 发布记录](../taplist-mobile/docs/OTA_CANDIDATE_2026-11-10.md#subsequent-increment--published-and-rollout-confirmed)。
 
 Current POS binary: [`mobile/docs/APP_STORE_CONNECT_1.1.2.md`](../mobile/docs/APP_STORE_CONNECT_1.1.2.md). Recognition OTA record: [`mobile/docs/POS_RECOGNITION_OTA_2026-10-23.md`](../mobile/docs/POS_RECOGNITION_OTA_2026-10-23.md). Unified mini-program/POS drink-entry contract: [`mobile/docs/DRINK_ENTRY_AND_RECOGNITION_FLOW.md`](../mobile/docs/DRINK_ENTRY_AND_RECOGNITION_FLOW.md). Status and lifecycle actions: [`mobile/docs/TAPLIST_STATUS_ACTION_FLOW.md`](../mobile/docs/TAPLIST_STATUS_ACTION_FLOW.md).
 
@@ -32,7 +36,7 @@ Current POS binary: [`mobile/docs/APP_STORE_CONNECT_1.1.2.md`](../mobile/docs/AP
 
 ---
 
-## Release status (2026-11-11)
+## Release status (2026-11-13)
 
 | Surface | Version | Status |
 |---------|---------|--------|
@@ -40,13 +44,16 @@ Current POS binary: [`mobile/docs/APP_STORE_CONNECT_1.1.2.md`](../mobile/docs/AP
 | **No Menu Tonight** (POS) | App Store `1.1.1` (build 23) | Superseded by `1.1.2` — 分享上新、高清图片下载、群文案和酒单筛选优化 |
 | **No Menu Tonight** (POS) | `1.1.0` (build ≥20) | Superseded by `1.1.1` — fixed tap slots release |
 | **No Menu Tonight** (POS) | `1.0.0` (build ≥16) | Superseded — baseline metadata in [`mobile/docs/APP_STORE_LISTED_V1.md`](../mobile/docs/APP_STORE_LISTED_V1.md) |
-| **No Menu** (consumer) | App Store `1.3.2` (build 48) + production OTA | **Live / user accepted** — E1 Feed、Reason V2、英文风格、活动展示及UI微调；OTA group `47314e59-5d47-4d4b-9990-f3f8814ffac5`，见 [发布记录](../taplist-mobile/docs/OTA_CANDIDATE_2026-11-10.md) |
-| **No Menu** (微信小程序) | `1.5.0` | **Approved / live** — 用户于2026-11-11确认审核通过并正式发布；Feed、Reason V2、英文风格及联合活动；既有测试证据见发布记录 |
+| **No Menu** (consumer) | App Store `1.3.2` (build 48) + production OTA | **Live / user accepted** — 最新 OTA group `756d0c78-7371-4829-87af-e1ef29e3fba5`，包含酒厂 ID/旗标、酒单产地、TAP 与事件上传优化；见 [发布记录](../taplist-mobile/docs/OTA_CANDIDATE_2026-11-10.md) |
+| **No Menu** (微信小程序) | `1.5.3` | **已通过审核并上线** — 商户活动、每周营业时间、页面加载、酒单分享与访问统计；见 [发布记录](../../no-menu-miniprogram/docs/releases/2026-11-21-v1.5.3.md) |
+| **No Menu** (微信小程序) | `1.5.2` | **Superseded by 1.5.3** — 用户于 2026-11-19 确认上线及回归；精酿路线、地图与中英文展示，见 [发布记录](../../no-menu-miniprogram/docs/releases/2026-11-19-v1.5.2.md) |
+| **No Menu** (微信小程序) | `1.5.1` | **Superseded by 1.5.2** — 用户于 2026-11-13 确认正式上线；包含酒厂身份、旗标和兼容跳转能力 |
+| **No Menu** (微信小程序) | `1.5.0` | **Superseded by 1.5.1** — Feed、Reason V2、英文风格及联合活动；2026-11-11 上线 |
 | **No Menu** (微信小程序) | `1.4.0` | **Superseded by 1.5.0** — 中英文消费者端、酒头数据与在枪周期、换桶、分页、商户提示、多门店切换、活动分享与页面加载优化；`2026-11-03` 由产品负责人确认正式发布并完成实机功能测试 |
 | **No Menu** (微信小程序) | `1.3.0` | Superseded by `1.4.0` — AI 酒标识别上酒、酒单状态操作、“喝过”与 TAP 记录、员工邀请和微信 We 分析基础版本 |
 | Taplist Web | Production | Cookieless QR landing, follow CTA and mini-program-code display events verified 2026-10-09 |
 | ECS Supabase proxy | `nomenuapp.com/api/supabase` | **Live / verified 2026-10-08** — mini-program, POS iOS, consumer iOS, and public Taplist Web; Android intentionally excluded |
-| Production DB | 酒头生命周期 migrations through `20261102120625` | **Applied / history aligned / verified** — 分页、售罄/即将上新规则与酒厂字段已上线；不要重复执行 SQL 或 repair |
+| Production DB | migration history through `20261109221754` + brewery V2 live objects | **Live / verified** — 酒厂 tenant 字段、8 个 V2 RPC 与回填结果已生效；两个 brewery migration 版本未登记在 history，不能仅据此重复部署 |
 
 **Tonight live ops:** new owners → App Store 搜「No Menu Tonight」；微信用 [`OWNER_WECHAT_GUIDE.md`](../supabase/OWNER_WECHAT_GUIDE.md) 已上架模板；完整说明 [`OWNER_USER_GUIDE.md`](../supabase/OWNER_USER_GUIDE.md). Do not send TestFlight / 审核中 copy.
 
@@ -210,6 +217,6 @@ POS 1.0.0 round deliberately deferred these; do not treat as review blockers.
 |---------|------|----------------|
 | Tonight (POS / owner) | `mobile/` | `com.taklip.nomenuapp` — **1.1.2 (build 24) + production OTA through 2026-11-03 live; next OTA has one coming-soon UI consistency fix queued** |
 | No Menu (consumer) | `taplist-mobile/` | `com.nomenuapp.taplist` — **1.3.2 (build 48) App Store live** |
-| No Menu (微信小程序) | `../no-menu-miniprogram/` | `1.4.0` live；正式发布与实机功能测试于 `2026-11-03` 由产品负责人确认 |
+| No Menu (微信小程序) | `../no-menu-miniprogram/` | `1.5.3` 已上线（上一版 `1.5.2`） |
 | Admin / platform web | `app/` | Next static export；Web 酒单新增与商品池创建不再录入产品级产地，编辑旧酒款时保留既有 `profile.country` |
 | Public web menu | `../taplist-web/` | `/bar/{slug}`, `/tonight`, `/support`; cookieless QR analytics live |

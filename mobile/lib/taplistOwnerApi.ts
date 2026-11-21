@@ -55,6 +55,7 @@ function emptyProfile(drinkId: string): TaplistBeerProfile {
     abv: null,
     ibu: null,
     country: null,
+    origin_city: null,
     description: null,
   }
 }
@@ -80,18 +81,7 @@ export async function loadOwnerTaplist(
   })
   if (signal) payloadRequest = payloadRequest.abortSignal(signal)
 
-  let countRequest = tenantId
-    ? supabase.rpc('get_tenant_tap_slot_count', { p_tenant_id: tenantId })
-    : null
-  if (signal && countRequest) countRequest = countRequest.abortSignal(signal)
-
-  const [{ data, error }, prefetchedCount] = await Promise.all([
-    payloadRequest,
-    countRequest?.then(
-      (result) => result,
-      () => undefined,
-    ) ?? Promise.resolve(null),
-  ])
+  const { data, error } = await payloadRequest
   if (error) throw new Error(error.message)
   const payload = data as OwnerTaplistPayload
   if (!payload?.ok) {
@@ -99,27 +89,16 @@ export async function loadOwnerTaplist(
     if (payload?.code === 'no_tenant') throw new Error('未找到关联门店')
     throw new Error('加载酒单失败')
   }
-  const fallbackCount = tapSlotCount(payload.drinks ?? [])
-  try {
-    if (prefetchedCount === undefined) throw new Error('tap slot count request failed')
-    let countResult = prefetchedCount
-    if (!countResult) {
-      let request = supabase.rpc('get_tenant_tap_slot_count', {
-        p_tenant_id: payload.tenant.id,
-      })
-      if (signal) request = request.abortSignal(signal)
-      countResult = await request
-    }
-    const { data: countData, error: countError } = countResult
-    if (countError) throw countError
-    const count = Number((countData as { tap_slot_count?: number } | null)?.tap_slot_count)
-    payload.tenant.tap_slot_count =
-      Number.isInteger(count) && count >= 1 && count <= 99 ? count : fallbackCount
-  } catch {
-    // During migration rollout, keep the submitted client-compatible derived value.
-    payload.tenant.tap_slot_count = fallbackCount
-  }
   return payload
+}
+
+export async function getTenantTapSlotCount(tenantId: string): Promise<number> {
+  const { data, error } = await supabase.rpc('get_tenant_tap_slot_count', { p_tenant_id: tenantId })
+  const count = data?.tap_slot_count
+  if (error || data?.ok !== true || !Number.isInteger(count) || count < 1 || count > 99) {
+    throw new Error('酒头数量读取失败，请点击酒头设置重试')
+  }
+  return count
 }
 
 export function buildDraft(payload: OwnerTaplistPayload): TaplistDraft {
@@ -687,8 +666,8 @@ export async function getTenantPublicPriceMode(tenantId: string): Promise<Public
     .select('public_price_mode')
     .eq('id', tenantId)
     .maybeSingle()
-  if (!error) {
-    const mode = (data as { public_price_mode?: string } | null)?.public_price_mode
+  if (!error && data) {
+    const mode = data.public_price_mode
     return mode === 'show' ? 'show' : 'hide'
   }
   // Fallback when direct tenants select is restricted by RLS.

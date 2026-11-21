@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.nomenu.invalid/v1/events/consumer-activity-v1.schema.json",
+  "allOf": [
+    {
+      "$ref": "./envelope.schema.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "event_name": {
+          "enum": [
+            "consumer_open",
+            "consumer_action",
+            "consumer_entry"
+          ]
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "environment": {
+          "enum": [
+            "release",
+            "trial",
+            "develop"
+          ]
+        },
+        "language": {
+          "enum": [
+            "zh",
+            "en"
+          ]
+        },
+        "action": {
+          "enum": [
+            "search_completed",
+            "tap_succeeded",
+            "follow_succeeded",
+            "menu_loaded",
+            "code_resolved",
+            "code_visible",
+            "guide_clicked",
+            "target_loaded"
+          ]
+        },
+        "tenant_id": {
+          "$ref": "../common/primitives.schema.json#/$defs/uuid"
+        },
+        "created_drink": {
+          "type": "boolean"
+        },
+        "created_venue": {
+          "type": "boolean"
+        },
+        "source": {
+          "enum": [
+            "qr",
+            "direct",
+            "social",
+            "merchant_share",
+            "unknown"
+          ]
+        },
+        "placement": {
+          "enum": [
+            "venue",
+            "counter",
+            "table",
+            "poster",
+            "social",
+            "tonight",
+            "pos",
+            "screen",
+            "unknown"
+          ]
+        },
+        "qr_id": {
+          "$ref": "../common/primitives.schema.json#/$defs/uuid"
+        },
+        "browser": {
+          "enum": [
+            "wechat",
+            "mobile",
+            "desktop",
+            "unknown"
+          ]
+        },
+        "entry_scene": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 99999
+        }
+      },
+      "required": [
+        "event_name",
+        "schema_version",
+        "environment"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "event_name": {
+                "const": "consumer_open"
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "required": [
+                "action"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event_name": {
+                "const": "consumer_action"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "enum": [
+                  "search_completed",
+                  "tap_succeeded",
+                  "follow_succeeded"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "event_name": {
+                "const": "consumer_entry"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "enum": [
+                  "menu_loaded",
+                  "code_resolved",
+                  "code_visible",
+                  "guide_clicked",
+                  "target_loaded"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "unevaluatedProperties": false
+}

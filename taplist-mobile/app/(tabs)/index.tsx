@@ -1,3 +1,4 @@
+import { RefreshNotice } from '@/components/taplist/RefreshNotice'
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import FontAwesome from '@expo/vector-icons/FontAwesome'
@@ -371,7 +372,7 @@ export default function TonightScreen() {
         onContinue={() => void confirmNearbyPermission()}
       />
 
-      {barsQuery.isLoading ? (
+      {configured && barsQuery.isPending ? (
         <View style={styles.loading}>
           <ActivityIndicator color={palette.amber} />
           <Text style={styles.muted}>{tr(language, '正在加载酒吧...', 'Loading bars...')}</Text>
@@ -498,9 +499,13 @@ export default function TonightScreen() {
         </View>
       ) : null}
 
+      {barsQuery.isError && bars.length > 0 ? (
+        <RefreshNotice message={tr(language, '酒吧列表刷新失败，显示上次结果', 'Showing the last bar list')}
+          busy={barsQuery.isFetching} onRetry={() => void barsQuery.refetch()} />
+      ) : null}
       {!configured ? (
         <EmptyState title={tr(language, '尚未连接酒单服务', 'Taplist service is not connected')} body={tr(language, '请配置 Supabase 环境变量后查看实时公开酒单。', 'Configure Supabase to view live public taplists.')} />
-      ) : barsQuery.isError ? (
+      ) : barsQuery.isError && !bars.length ? (
         <EmptyState
           title={tr(language, '暂时无法加载酒吧', 'Unable to load bars')}
           body={tr(language, '若系统询问是否允许使用网络，请选择「无线局域网与蜂窝网络」，然后点重试。', 'Check network access, then try again.')}
@@ -508,7 +513,7 @@ export default function TonightScreen() {
           onAction={() => void handleRefresh()}
           actionLoading={refreshing}
         />
-      ) : bars.length === 0 && !barsQuery.isLoading ? (
+      ) : barsQuery.isPending ? null : bars.length === 0 ? (
         <EmptyState title={tr(language, '暂无公开酒吧', 'No public bars yet')} body={tr(language, '当前城市还没有已发布的公开酒单。', 'No public taplists have been published in this city.')} />
       ) : filteredBars.length === 0 ? (
         <EmptyState

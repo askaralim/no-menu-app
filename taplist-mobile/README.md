@@ -13,13 +13,13 @@ consumer app must not depend on POS UI or mutate POS workflows.
 
 Monorepo doc index: [`../docs/INDEX.md`](../docs/INDEX.md).  
 
-**Status (2026-11-11):** App Store `1.3.2` (build48) + production OTA 已发布，用户确认实际使用正常，记录为用户验收通过。最新记录的 OTA group 为 `47314e59-5d47-4d4b-9990-f3f8814ffac5`；包含 E1 Feed、Reason V2、英文风格、活动展示及 UI 微调，详见 [OTA发布与回退记录](docs/OTA_CANDIDATE_2026-11-10.md)。用户于2026-11-11确认微信小程序1.5.0已审核通过并正式发布，取代1.4.0；Taplist本身的OTA状态不因此改变。
+**Status (2026-11-13):** App Store `1.3.2` (build48) + production OTA 已发布，用户确认本轮功能完成。最新记录的 OTA group 为 `756d0c78-7371-4829-87af-e1ef29e3fba5`；包含酒厂 company ID 跳转与旗标展示、酒单产地、TAP 交互和事件上传优化，详见 [OTA发布与回退记录](docs/OTA_CANDIDATE_2026-11-10.md)。微信小程序 `1.5.1` 已于 2026-11-13 获用户确认正式上线，取代 `1.5.0`。
 
-**OTA 后本地改动（待下一次 production OTA）：** TAP 按钮尺寸及「记一杯 / Tap it」「已记录 / Tapped」「记录此店 / Tap here」文案已与小程序对齐；酒厂关联新增 company ID 跳转与旧名称回退，门店级 `display_name/display_name_en` 可按 tenant 配置显示“旗标 + 酒厂”；酒吧酒款列表补齐“城市优先、国家回退”的产地信息，酒款详情主标题由 `40/47` 调整为 `36/43`。相关 V2 RPC、tenant 开关和国家代码回填 migration 已准备但尚未部署，Taplist 也尚未再次 OTA，因此以上内容不属于上方已验收的发布资产。
+**本轮功能收口：** TAP 按钮与文案已跨端统一；酒厂关联使用 company ID 优先、旧名称回退，门店级 `display_name/display_name_en` 可按 tenant 配置显示“旗标 + 酒厂”；酒吧酒款列表显示城市优先/国家回退的产地，酒款详情主标题为 `36/43`。2026-11-13 只读复核确认生产已有 tenant 开关和全部 8 个 V2 RPC，国家代码仅剩 1 家未补齐，83 个 tenant 中已有 2 个开启旗标。功能已随上述 Taplist OTA 和小程序 `1.5.1` 上线。
 
 当前功能、客户端边界和发布状态以 [产品能力矩阵（2026-11-10）](docs/PRODUCT_SURFACES_2026-11-10.md) 为准；历史发布文档用于追溯，不应单独作为线上能力判断依据。
 
-**6×6 活动展示：** 首页入口、活动详情内容与全部图片已 OTA，用户于2026-11-10确认验证完成。线上护照、打卡与海报生成仍由小程序承接；小程序1.5.0已于2026-11-11获用户确认正式发布。正式活动小程序码已配置，发布后扫码验收及后台维护规则见 [活动上线记录](../services/consumer-intelligence/CAMPAIGN_ANALYTICS.md#正式活动码与后台维护2026-11-10)。
+**6×6 活动展示：** 首页入口、活动详情内容与全部图片已 OTA，用户于2026-11-10确认验证完成。线上护照、打卡与海报生成仍由小程序承接；当前正式小程序版本为 `1.5.1`。正式活动小程序码已配置，扫码验收及后台维护规则见 [活动上线记录](../services/consumer-intelligence/CAMPAIGN_ANALYTICS.md#正式活动码与后台维护2026-11-10)。
 
 Tonight POS `1.1.2` is also **Approved / live** — see `mobile/docs/APP_STORE_CONNECT_1.1.2.md`.
 
@@ -82,13 +82,7 @@ npm run preflight
 eas build --platform ios --profile production
 ```
 
-当前兼容 build `48` 的待发布 iOS OTA 必须先部署仓库级 brewery migrations，再从本目录执行：
-
-```bash
-eas update --channel production --environment production --platform ios --message "酒厂旗标与ID跳转、酒单产地展示、TAP与页面体验优化" --non-interactive
-```
-
-发布后在 Expo Dashboard 确认 `Builds: 1` 并记录 update group/runtime；在真机完全重启两次后验收。不得仅为强制命中 OTA 而修改 production channel、EAS URL 或 runtime。
+本轮兼容 build `48` 的 OTA 已发布到 production group `756d0c78-7371-4829-87af-e1ef29e3fba5`，无需重复执行旧发布命令。后续 OTA 仍须先运行 `npm run preflight`，确认 production runtime/fingerprint 兼容，并在 Expo Dashboard 记录 update group、runtime 和 `Builds`；不得为强制命中 OTA 修改 production channel、EAS URL 或 runtime。
 
 Before an iOS release:
 

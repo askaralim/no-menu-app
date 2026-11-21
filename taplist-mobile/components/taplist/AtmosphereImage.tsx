@@ -7,6 +7,7 @@ import type { OssImageStyle } from '@/lib/ossImageUrl'
 
 type AtmosphereImageProps = {
   source?: string | null
+  placeholder?: { uri: string }
   height?: number
   aspectRatio?: number
   overlayOpacity?: number
@@ -21,6 +22,7 @@ type AtmosphereImageProps = {
 
 export function AtmosphereImage({
   source,
+  placeholder,
   height,
   aspectRatio,
   overlayOpacity = 0.36,
@@ -66,6 +68,8 @@ export function AtmosphereImage({
   return (
     <CachedImageBackground
       source={source}
+      placeholder={placeholder}
+      placeholderContentFit={contentFit}
       ossStyle={ossStyle}
       contentFit={contentFit}
       style={frameStyle}

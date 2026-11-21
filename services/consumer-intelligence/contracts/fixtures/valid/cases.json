@@ -976,5 +976,19 @@
       "limit": 6,
       "feed_instance_id": "00000004-0000-4000-8000-000000000000"
     }
+  },
+  {
+    "name": "consumer_visit",
+    "schema": "events/event.schema.json",
+    "data": {
+      "event_id": "00000001-0000-4000-8000-000000000000",
+      "occurred_at": "2026-10-31T10:00:00Z",
+      "session_id": "00000003-0000-4000-8000-000000000000",
+      "session_started_at": "2026-10-31T09:00:00Z",
+      "schema_version": 1,
+      "event_name": "consumer_visit",
+      "environment": "release",
+      "language": "en"
+    }
   }
 ]

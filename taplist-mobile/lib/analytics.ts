@@ -212,10 +212,13 @@ export async function setAnalyticsEnabled(enabled: boolean): Promise<void> {
   void setIntelligenceConsent(enabled)
   try {
     await AsyncStorage.setItem(ANALYTICS_ENABLED_KEY, enabled ? '1' : '0')
+    // SDK readiness is optional and must not hold the first-launch consent UI.
+    void (async () => {
     if (enabled) {
       const posthog = getClient()
       if (!posthog) return
       await posthog.ready()
+      if (analyticsEnabled !== enabled) return
       await posthog.optIn()
       return
     }
@@ -223,6 +226,7 @@ export async function setAnalyticsEnabled(enabled: boolean): Promise<void> {
     const existingClient = client
     if (existingClient) {
       await existingClient.ready()
+      if (analyticsEnabled !== enabled) return
       await existingClient.optOut()
       existingClient.reset([
         PostHogPersistedProperty.OptedOut,
@@ -233,6 +237,7 @@ export async function setAnalyticsEnabled(enabled: boolean): Promise<void> {
       existingClient.setPersistedProperty(PostHogPersistedProperty.AiQueue, null)
       existingClient.setPersistedProperty(PostHogPersistedProperty.LogsQueue, null)
     }
+    })().catch(() => {})
   } catch {
     // The persisted preference remains the source of truth on the next launch.
   }

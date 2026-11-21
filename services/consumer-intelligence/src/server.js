@@ -1,9 +1,9 @@
 import http from 'node:http'
-import { reportScope, createAdminReports } from './admin-report.js'
+import { reportScope, createAdminReports, accountActivity } from './admin-report.js'
 import { randomUUID } from 'node:crypto'
 import { loadConfig } from './config.js'
 import { createPool } from './db.js'
-import { createSupabase } from './supabase.js'
+import { createSupabase, userKey } from './supabase.js'
 import { getFeed } from './feed.js'
 import { acceptIdentity } from './identity.js'
 import { ingestBatch } from './collector.js'
@@ -73,6 +73,13 @@ export function createServer({ pool, config, supabase = createSupabase(config), 
         const { token } = requireAuth()
         stage = 'admin_authorize'
         if (await supabase.rpc('is_super_admin', {}, token) !== true) fail(403, 'ADMIN_REQUIRED')
+        if (url.searchParams.has('user_ref')) {
+          const ref = url.searchParams.get('user_ref')
+          if ([...url.searchParams].length !== 1 || !/^[a-f0-9]{16}$/.test(ref)) fail(400,'INVALID_REPORT_SCOPE')
+          const id = await supabase.rpc('admin_resolve_consumer_ref',{p_user_ref:ref},token)
+          if (!valid('common/primitives.schema.json#/$defs/uuid',id)) fail(503,'ACCOUNT_UNAVAILABLE')
+          send(200,{...envelope(),...await accountActivity(pool,userKey(id,config.userKeySecret),clock())});return
+        }
         stage = 'admin_report'
         send(200, { ...envelope(), ...await reports(reportScope(url.searchParams, clock())) }); return
       }

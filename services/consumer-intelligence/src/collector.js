@@ -6,7 +6,7 @@ import { identityContext, resolveIdentity } from './identity.js'
 import { enrichFeedEvent } from './instances.js'
 import { ServiceError, fail } from './errors.js'
 
-const names = new Set(['beer_opened', 'bar_opened', 'search_result_opened', 'activity_opened', 'city_changed', 'map_navigation_clicked', 'feed_shown', 'feed_item_impression', 'feed_item_opened', 'campaign_interaction'])
+const names = new Set(['beer_route_impression', 'beer_route_map_opened', 'beer_opened', 'bar_opened', 'search_result_opened', 'activity_opened', 'city_changed', 'map_navigation_clicked', 'feed_shown', 'feed_item_impression', 'feed_item_opened', 'campaign_interaction', 'consumer_visit', 'consumer_open', 'consumer_action', 'consumer_entry'])
 export async function ingestBatch(pool, batch, now = Date.now()) {
   assertSchema('events/batch.schema.json', batch, 'INVALID_BATCH')
   return transaction(pool, async client => {
@@ -21,6 +21,7 @@ export async function ingestBatch(pool, batch, now = Date.now()) {
         if (event.schema_version !== 1) fail(400, 'UNKNOWN_EVENT_VERSION')
         if (Buffer.byteLength(JSON.stringify(event)) > 8192) fail(400, 'EVENT_TOO_LARGE')
         assertSchema('events/event.schema.json', event, 'INVALID_EVENT')
+        if (['consumer_visit','consumer_open','consumer_action','consumer_entry'].includes(event.event_name) && !['miniprogram', 'taplist', 'consumer_web'].includes(batch.client.application)) fail(400, 'INVALID_EVENT')
         if (event.campaign && event.event_name === 'activity_opened' && event.activity_id !== event.campaign.campaign_id) fail(400, 'INVALID_EVENT')
         await assertNotErased(client, null, batch.installation_id, event.session_id)
         const fingerprint = digest({ installation_id: batch.installation_id, event })

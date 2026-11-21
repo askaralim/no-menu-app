@@ -9,7 +9,7 @@ Status: **published to production / iOS; user acceptance confirmed**. 用户已�
 - Runtime: `ee7f9707efde823e12a9ee09ecebacef7af96f79`, matches the documented production baseline.
 - Message: 优化事件上传与队列重试，统一TAP交互和酒款信息展示.
 - EAS reported commit: `48b7da4677150ad29bfea0176946c436e673aece*`; the asterisk indicates a dirty working tree, so the commit alone is not a complete release snapshot.
-- Publication is confirmed by the user's CLI output, not an independent dashboard query. Device receipt, post-update ECS upload timing, and production brewery migration status remain unverified in this record.
+- Publication is confirmed by the user's CLI output, not an independent dashboard query. On 2026-11-13 the user confirmed the feature rollout complete; a production read-only check also confirmed the tenant flag, all eight V2 brewery RPCs, and the country-code backfill result.
 - This publication supersedes the “local / not published” status of the Taplist increments recorded below, including the analytics upload changes. Those sections describe preparation history, not the current release status.
 - Previous documented production group / rollback candidate: `47314e59-5d47-4d4b-9990-f3f8814ffac5`.
 - Historical identity503 remains undiagnosed; publishing the client queue improvements does not establish that the server error is fixed.
@@ -32,18 +32,19 @@ Status: **published to production / iOS; user acceptance confirmed**. 用户已�
 
 ## Joint campaign acceptance — 2026-11-10
 
-联名活动补充验收（2026-11-10，用户确认）：6×6 首页入口、点击后的活动内容及全部图片已随生产 OTA 展示并完成验证。Taplist 本轮只承担活动信息展示；不把小程序的线上护照、打卡、海报生成或 ECS 活动事件验收算作 Taplist 已实现功能。正式活动小程序码已配置；2026-11-11用户确认微信小程序1.5.0审核通过并正式发布，正式码扫码仍需单独验收。本次文档更新没有执行新的 OTA，也不改变下方其他本地增量的发布状态。
+联名活动补充验收（2026-11-10，用户确认）：6×6 首页入口、点击后的活动内容及全部图片已随生产 OTA 展示并完成验证。Taplist 本轮只承担活动信息展示；不把小程序的线上护照、打卡、海报生成或 ECS 活动事件验收算作 Taplist 已实现功能。正式活动小程序码已配置；微信小程序 `1.5.1` 已于 2026-11-13 获用户确认正式上线。
 
-## Post-OTA local changes — not published
+## Subsequent increment — published and rollout confirmed
 
 - Beer detail actions now distinguish `记一杯 / Tap it`, `已记录 / Tapped`, and `记录此店 / Tap here`; history uses `TAP 记录 / TAP history`. For You cold-start instructions use the same action label.
 - The compact inline icon/text control uses a 30pt visual height with additional touch padding; the supply-status label remains visually separate.
 - Brewery identity is separated from display text: new clients prefer `brewery_ref.id` for navigation and retain legacy-name routes as fallback. Venue-scoped `display_name/display_name_en` may contain `旗标 + 空格 + 酒厂` when the tenant switch is enabled; old RPCs and legacy brewery fields remain unchanged.
 - Bar-detail beer rows now match the mini-program compact-origin rule: display `origin_city` first and fall back to `country`, ordered as `产地 · 酒厂 · 风格`. The bar beer-detail title is reduced from `40/47` to `36/43`.
-- Repository migrations add the default-off tenant flag, additive V2 RPCs and a deterministic country-code backfill. Based on the 2026-11-11 production read-only snapshot, the backfill covers 133 companies and leaves only the unverified active company “巴伐利亚武僧” unresolved. These migrations are prepared, not recorded here as deployed.
+- The production schema contains the default-off tenant flag and all eight additive V2 RPCs. The deterministic country-code backfill covers 133 companies and leaves one unresolved company. A 2026-11-13 read-only check found 2 of 83 tenants with the flag enabled.
 - Verification: Taplist `npm run preflight` passed after the origin/brewery changes; the subsequent title-size adjustment passed `npm run typecheck` and `git diff --check`. Mini-program preflight remains 297/297 from the brewery-ID compatibility work. SQL migrations and regression tests passed in isolated PostgreSQL fixtures.
-- No subsequent OTA, production migration, or native-device acceptance is recorded for this increment. The accepted production group above remains the publication baseline.
-- Mini-program 1.5.0 was confirmed approved and published by the user on 2026-11-11. This does not publish the separate Taplist increment or mark individual mini-program checks complete.
+- This increment is included in production OTA group `756d0c78-7371-4829-87af-e1ef29e3fba5`; the user confirmed the overall feature rollout complete on 2026-11-13.
+- Mini-program `1.5.1` was confirmed live by the user on 2026-11-13 and supersedes `1.5.0`.
+- The live schema is verified, but Supabase migration history does not list `20261110143700` or `20261111083729`; do not infer that the live objects are absent or reapply them solely from the history list.
 
 ## Candidate and compatibility
 
@@ -78,13 +79,7 @@ The user subsequently accepted actual OTA use. Detailed iOS analytics reconcilia
 
 ## Publish and recovery
 
-The command below is the prepared command for the current combined local increment. It has **not** been executed. Deploy the brewery migrations first, rerun preflight if source changes, then publish from `taplist-mobile`:
-
-```sh
-eas update --channel production --environment production --platform ios --message "酒厂旗标与ID跳转、酒单产地展示、TAP与页面体验优化" --non-interactive
-```
-
-Record the resulting update group/runtime and confirm `Builds: 1` before declaring publication complete. For recovery, republish the previous verified iOS group above to production using EAS; do not change channel mapping or runtime to force compatibility.
+The combined increment was published as group `756d0c78-7371-4829-87af-e1ef29e3fba5`; do not rerun the old prepared command merely to update this record. For recovery, use the previous verified group `47314e59-5d47-4d4b-9990-f3f8814ffac5`; do not change channel mapping or runtime to force compatibility.
 
 ## Device acceptance and ECS inspection
 
@@ -99,11 +94,11 @@ Record the resulting update group/runtime and confirm `Builds: 1` before declari
 Known audit limits: non-retryable client rejections lack retained reason diagnostics; city directory initialization can leave city absent; source matching expires after 30 seconds. Raw event queue is bounded to 200 events/7 days. These limits are not resolved by passing the export.
 
 
-## 2026-11-11 analytics upload increment — local, next OTA
+## 2026-11-11 analytics upload increment — published
 
-Taplist first-party outbox now schedules a 3s batch deadline, flushes at 20 events, resumes on cold start/foreground, attempts background delivery, and drains up to 10 sequential batches per pass. Identity calls have independent locking/backoff so they cannot hold raw-event uploads. Consent, event IDs, retry/retention and account isolation remain intact; PostHog and mini-program unchanged. See [implementation and checks](CONSUMER_INTELLIGENCE_PORT_2026-11-10.md#2026-11-11-上传触发与队列消化本地下一次-ota).
+Taplist first-party outbox now schedules a 3s batch deadline, flushes at 20 events, resumes on cold start/foreground, attempts background delivery, and drains up to 10 sequential batches per pass. Identity calls have independent locking/backoff so they cannot hold raw-event uploads. Consent, event IDs, retry/retention and account isolation remain intact; PostHog and mini-program unchanged. This work is included in group `756d0c78-7371-4829-87af-e1ef29e3fba5`. See [implementation and checks](CONSUMER_INTELLIGENCE_PORT_2026-11-10.md#2026-11-11-上传触发与队列消化已-ota).
 
-8 targeted tests passed; typecheck/Web export passed. No native dependencies or Taplist package scripts changed. This increment has **not been OTA-published**; verify the production fingerprint and combined candidate before the next OTA. ECS safe identity-error logging was independently deployed; historical identity503 remains undiagnosed pending fresh failure evidence, not fixed by this client increment.
+8 targeted tests passed; typecheck/Web export passed. No native dependencies or Taplist package scripts changed. This increment was OTA-published in the group above. ECS safe identity-error logging was independently deployed; historical identity503 remains undiagnosed pending fresh failure evidence, not fixed by this client increment.
 
 ## 2026-11-11 post-OTA receipt check (20:38 Shanghai)
 

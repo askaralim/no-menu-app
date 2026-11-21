@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 import pg from 'pg'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
+import { ingestBatch } from '../src/collector.js'
 import { migrate } from '../src/migrate.js'
-import { adminReport, reportScope } from '../src/admin-report.js'
+import { adminReport, reportScope, accountActivity } from '../src/admin-report.js'
 
 const url=new URL(process.env.CI_TEST_DATABASE_URL)
 if(url.hostname!=='127.0.0.1'||!['55432','55433'].includes(url.port)||url.pathname!=='/nomenu_ci_test')throw new Error('Dedicated local test DB only')
@@ -48,6 +49,60 @@ test('real SQL: event scope, ordered exposure, same-beer TAP, global visits and 
     // Click before impression is not an exposed-item conversion.
     await pool.query("UPDATE ci.events SET occurred_at=$1 WHERE raw->>'event_name'='feed_item_impression'",[at(-7000)])
     assert.equal((await adminReport(pool,scope)).feed[0].opened_after_impression,0)
+    // Actual collector + SQL: midnight, duplicates, anonymous, opt-in rollout,
+    // same identifier in separate channels, same account across channels.
+    const clock=Date.parse('2026-11-18T04:00:00Z'), visitInstall=randomUUID(), visitSession=randomUUID()
+    async function visit(app,time,environment='release',language) {
+      const event={event_id:randomUUID(),event_name:'consumer_visit',schema_version:1,
+        occurred_at:time,session_started_at:time,session_id:visitSession,environment,...(language&&{language})}
+      const batch={batch_id:randomUUID(),installation_id:visitInstall,client:{application:app,platform:'test',app_version:'test'},events:[event]}
+      const accepted=await ingestBatch(pool,batch,clock)
+      assert.equal(accepted.accepted.length,1)
+      assert.equal((await ingestBatch(pool,batch,clock)).duplicates.length,1)
+      return event.event_id
+    }
+    await visit('miniprogram','2026-11-17T15:59:59Z','release','zh')
+    const one=await visit('miniprogram','2026-11-17T16:00:00Z','release','en')
+    await visit('miniprogram','2026-11-18T01:00:00Z','release','en')
+    const two=await visit('taplist','2026-11-18T02:00:00Z','release','zh')
+    await visit('consumer_web','2026-11-18T02:00:00Z')
+    await visit('taplist','2026-11-18T03:00:00Z','develop')
+    await pool.query("UPDATE ci.events SET resolved_user_key='shared-account',identity_state='resolved' WHERE event_id=ANY($1::uuid[])",[ [one,two] ])
+    const today=await adminReport(pool,reportScope(new URLSearchParams('days=1'),clock))
+    assert.deepEqual(today.visits.summary,{opens:0,menu_opens:0,actions:0,engaged_visitors:0,visitors:3,sessions:3,accounts:1,english_visitors:1,english_sessions:1,english_accounts:1,unknown_language_sessions:1})
+    const account=await accountActivity(pool,'shared-account',clock)
+    assert.equal(account.channels.length,2)
+    assert.ok(!JSON.stringify(account).includes('shared-account'))
+    assert.ok(!JSON.stringify(account).includes(visitInstall))
+    assert.equal(today.visits.daily.length,1);assert.equal(today.visits.daily[0].day,'2026-11-18')
+    assert.equal(today.visits.channels.length,3)
+    assert.equal(today.visits.channels.find(x=>x.channel==='consumer_web').accounts,0)
+    assert.ok(!JSON.stringify(today.visits).includes(visitInstall))
+    assert.ok(!JSON.stringify(today.visits).includes('shared-account'))
+    const mini=await adminReport(pool,reportScope(new URLSearchParams('days=7&application=miniprogram'),clock))
+    assert.equal(mini.visits.daily.length,2);assert.equal(mini.visits.summary.visitors,1)
+    // New release behavior without a visit marker still belongs in the daily denominator.
+    const actionInstall=randomUUID(),actionSession=randomUUID()
+    const activity={event_id:randomUUID(),event_name:'consumer_action',schema_version:1,environment:'release',
+      action:'tap_succeeded',created_drink:false,created_venue:false,session_id:actionSession,
+      session_started_at:'2026-11-18T03:00:00Z',occurred_at:'2026-11-18T03:00:00Z'}
+    const batch={batch_id:randomUUID(),installation_id:actionInstall,client:{application:'taplist',platform:'test',app_version:'test'},events:[activity]}
+    assert.equal((await ingestBatch(pool,batch,clock)).accepted.length,1)
+    assert.equal((await ingestBatch(pool,batch,clock)).duplicates.length,1)
+    batch.events=[{...activity,event_id:randomUUID(),event_name:'consumer_open'}];delete batch.events[0].action;delete batch.events[0].created_drink;delete batch.events[0].created_venue
+    assert.equal((await ingestBatch(pool,batch,clock)).accepted.length,1)
+    batch.events=[{...activity,event_id:randomUUID(),environment:'develop'}]
+    assert.equal((await ingestBatch(pool,batch,clock)).accepted.length,1)
+    const enriched=await adminReport(pool,reportScope(new URLSearchParams('days=1'),clock))
+    assert.equal(enriched.visits.summary.visitors,4)
+    assert.equal(enriched.visits.summary.opens,1)
+    assert.equal(enriched.visits.summary.actions,1)
+    assert.equal(enriched.visits.summary.engaged_visitors,1)
+    assert.equal(enriched.visits.behaviors[0].action,'tap_succeeded')
+    assert.equal(enriched.visits.behaviors[0].events,1)
+    assert.ok(!JSON.stringify(enriched.visits).includes(actionInstall))
+    const noHistory=await adminReport(pool,reportScope(new URLSearchParams('days=1'),Date.parse('2026-11-01T04:00:00Z')))
+    assert.deepEqual(noHistory.visits.daily,[])
     const empty=await adminReport(pool,reportScope(new URLSearchParams('application=unknown'),now))
     assert.equal(empty.summary.events,0);assert.equal(empty.summary.delay_p95,null);assert.equal(empty.feed.length,0)
   }finally{await pool.end()}

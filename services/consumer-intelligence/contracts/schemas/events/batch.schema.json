@@ -16,7 +16,8 @@
           "enum": [
             "ios",
             "miniprogram",
-            "taplist"
+            "taplist",
+            "consumer_web"
           ]
         },
         "platform": {

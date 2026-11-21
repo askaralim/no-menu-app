@@ -517,3 +517,16 @@ Taplist 已记录的生产 OTA group 为 `47314e59-5d47-4d4b-9990-f3f8814ffac5`�
 - 历史 72 小时审计窗口内 identity 有 24 次 503。11月11日18:52:59/18:53:31两次耗时557/373ms，相关 Supabase Auth 请求为200；没有足够证据判断是认证响应读取、请求体或数据库阶段。旧日志无法追补原因。ECS 的 RDS DescribeErrorLogs 查询因缺少 CLI 凭据未执行成功；没有扩权或更换凭据。
 - 验证：服务端 `npm test` 为168通过、1条既有实采样本测试跳过、0失败；新增故障注入验证认证503、写入SQLSTATE、提交失败及日志脱敏。未向生产注入伪造事件或身份操作。
 - 后续真实503必须先按 requestId/failure.stage/error_code/SQLSTATE 定位再修复，不以增加重试或放宽身份校验替代诊断。Taplist上传优化属于下一次OTA，不是本次服务端部署内容；小程序未修改。
+
+
+### 2026-11-20：消费者访问与行为采集ECS部署
+
+用户授权直接部署ECS。API已切换至`/opt/no-menu/releases/consumer-analytics-20261120`，Reader SHA-256 `bab13c895e840c4310880b5fd2bbd6686d97ae41a3dcca69e71c3e7bcb8276ef`。基于实际在运行的`visit-language-20261119`仅覆盖src/server.js、src/collector.js、src/admin-report.js及consumer-activity/envelope/event三个事件Schema。未打包本地其他未提交修改，未改Worker、算法、依赖、E1 Bundle、模型版本、路由模式或资源限制；未执行数据库迁移。CI迁移仍为001–006。
+
+备份位于`/root/nomenu-consumer-analytics-20261120`，包含原API drop-in、可信摘要和受限环境文件；不得公开环境备份。旧只读Reader保留，新Reader经独立摘要清单认证；Python 3.6.8 launcher使用实际nomenu-ci账号验证两个历史Bundle引用通过。Node26.13.0下42项新旧契约检查通过；真实只读1/7/30天报表244/155/191ms，未发送合成事件或创建Feed实例。
+
+切换后healthz/readyz和公网城市接口200；合法For You请求无认证401，管理员报表无认证401。首个缺instance的For You探针400属查询校验，补齐合法查询后确认401。启动期间约数秒端口重建，此后API active、NRestarts=0；Worker最近周期成功、timer active，Nginx/AI/媒体服务正常。没有调整CPU、内存、SQL超时。
+
+回退API：`ssh root@47.116.222.78 /root/nomenu-consumer-analytics-20261120/rollback.sh`。回退使用仍支持历史E1 Instance的原Reader，不还原数据库、不删除新资产；若新客户端已发布，回退将失去新增事件契约，应同步评估采集兼容性。
+
+ECS账号渠道摘要入口已部署，但Users详情与账号解析依赖本地Supabase管理员RPC迁移`20261120083241_consumer_admin_account_semantics.sql`，本次ECS授权未执行该迁移；也未部署Web Admin、网页或发布小程序/Taplist。新客户端实采入库仍待体验版验证。脱敏版本与验收记录见`outputs/consumer-analytics-ecs-20261120/`。没有提交或推送。

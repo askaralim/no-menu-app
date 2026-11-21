@@ -1,3 +1,4 @@
+import { RefreshNotice } from '@/components/taplist/RefreshNotice'
 import FontAwesome from '@expo/vector-icons/FontAwesome'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, type Href, router, useFocusEffect } from 'expo-router'
@@ -10,8 +11,7 @@ import { palette, spacing, typography } from '@/constants/design'
 import { resetUser, trackEvent } from '@/lib/analytics'
 import { getMyConsumerProfile } from '@/lib/api/consumerProfile'
 import { getMyDrinkHistory, getMyDrinkInsights, getMyDrinkSummary } from '@/lib/api/drinkLog'
-import { deleteDrinkLogAccount, getAccountProtectionState, isAppleCancellation, protectDrinkLogWithApple } from '@/lib/drinkLogAuth'
-import { getTaplistSupabase } from '@/lib/supabase'
+import { deleteDrinkLogAccount, getAccountProtectionState, isAppleCancellation, protectDrinkLogWithApple, readDrinkLogSession } from '@/lib/drinkLogAuth'
 import { tr, useLanguage } from '@/lib/i18n'
 import { localizeBeerStyle } from '@/lib/styleLocalization'
 import type { AccountProtectionState, MyDrinkHistoryRow, MyDrinkInsights } from '@/lib/types'
@@ -24,7 +24,7 @@ export default function MineScreen() {
 
   const sessionQuery = useQuery({
     queryKey: ['drink-log', 'session'],
-    queryFn: async () => (await getTaplistSupabase().auth.getSession()).data.session,
+    queryFn: readDrinkLogSession,
   })
   const hasSession = Boolean(sessionQuery.data)
   const profileQuery = useQuery({
@@ -33,7 +33,7 @@ export default function MineScreen() {
     enabled: hasSession,
   })
   const historyQuery = useQuery({
-    queryKey: ['drink-log', 'history'],
+    queryKey: ['drink-log', 'history', sessionQuery.data?.user.id],
     queryFn: () => getMyDrinkHistory(),
     enabled: hasSession,
   })
@@ -59,6 +59,7 @@ export default function MineScreen() {
   }, [])
 
   const groups = useMemo(() => groupByMonth(historyQuery.data ?? [], language), [historyQuery.data, language])
+  const historyReadFailed = sessionQuery.isError || (hasSession && historyQuery.isError)
   const linkApple = async () => {
     trackEvent('apple_link_started')
     try {
@@ -220,9 +221,14 @@ export default function MineScreen() {
           <Text style={styles.historyTitle}>{tr(language, 'TAP 记录', 'TAP history')}</Text>
         </View>
 
-        {sessionQuery.isLoading || (hasSession && historyQuery.isLoading) ? (
+        {historyReadFailed ? (
+          <RefreshNotice message={tr(language, '暂时无法更新 TAP 记录', 'Unable to refresh TAP history')}
+            busy={sessionQuery.isFetching || historyQuery.isFetching}
+            onRetry={() => void (sessionQuery.isError ? sessionQuery.refetch() : historyQuery.refetch())} />
+        ) : null}
+        {sessionQuery.isPending || (hasSession && historyQuery.isPending) ? (
           <ActivityIndicator color={palette.amber} style={styles.loading} />
-        ) : groups.length === 0 ? (
+        ) : historyReadFailed && groups.length === 0 ? null : groups.length === 0 ? (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>{tr(language, '还没有 TAP 记录', 'No TAP history yet')}</Text>
             <Text style={styles.emptyBody}>{tr(language, '看到喝过的酒，点一下「记一杯」，它就会留在这里。', 'Choose “Tap it” on a beer to keep it here.')}</Text>

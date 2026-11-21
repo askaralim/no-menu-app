@@ -8,6 +8,7 @@ export type TenantQrLink = {
   placement: string
   version: number
   image_url: string
+  mini_program_code_url: string | null
 }
 
 const PUBLIC_SITE = 'https://nomenuapp.com'
@@ -34,6 +35,7 @@ export async function getMyTenantQr(
     short_url?: string
     image_path?: string
     image_url?: string
+    mini_program_code_url?: string
     placement?: string
     version?: number
   }
@@ -51,5 +53,6 @@ export async function getMyTenantQr(
     placement: row.placement || placement,
     version: typeof row.version === 'number' ? row.version : 1,
     image_url,
+    mini_program_code_url: row.mini_program_code_url?.trim() || null,
   }
 }

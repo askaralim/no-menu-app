@@ -11,7 +11,7 @@ import { CachedImage } from '@/components/taplist/CachedImage'
 import { palette, spacing, typography } from '@/constants/design'
 import { getMyFollowedBars, setBarNewTapNotifications, unfollowBar } from '@/lib/api/barFollows'
 import { enablePushNotifications, getPushPermissionState, openNotificationSettings } from '@/lib/pushNotifications'
-import { getTaplistSupabase } from '@/lib/supabase'
+import { readDrinkLogSession } from '@/lib/drinkLogAuth'
 import type { FollowedBarRow } from '@/lib/types'
 import { tr, useLanguage } from '@/lib/i18n'
 
@@ -22,7 +22,7 @@ export default function FollowedBarsScreen() {
   const [busyState, setBusyState] = useState<{ tenantId: string; action: 'notification' | 'unfollow' } | null>(null)
   const sessionQuery = useQuery({
     queryKey: ['drink-log', 'session'],
-    queryFn: async () => (await getTaplistSupabase().auth.getSession()).data.session,
+    queryFn: readDrinkLogSession,
   })
   const barsQuery = useQuery({
     queryKey: ['bar-follows'],

@@ -31,6 +31,15 @@
     },
     {
       "$ref": "./campaign-interaction-v1.schema.json"
+    },
+    {
+      "$ref": "./consumer-visit-v1.schema.json"
+    },
+    {
+      "$ref": "./beer-route-v1.schema.json"
+    },
+    {
+      "$ref": "./consumer-activity-v1.schema.json"
     }
   ]
 }

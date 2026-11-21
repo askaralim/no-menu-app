@@ -24,6 +24,9 @@ const listeners = new Set<() => void>()
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } }
 export const useIntelligenceContext = () => useSyncExternalStore(subscribe, () => state, () => state)
 export const intelligenceContext = () => state
+type VisitLanguage = 'zh' | 'en'
+let visitLanguage: VisitLanguage | null = null
+const visitKeys = new Set<string>()
 let consent = false
 let installation: string | null = null
 let authSession: Session | null = null
@@ -75,6 +78,7 @@ function newSession() {
     installation_id: installation, session_id: randomUUID(), session_started_at: new Date().toISOString(),
   } : null
   lastActivity = Date.now()
+  visitKeys.clear()
   seen.clear()
   pendingNavigation = []
   publish({ analytics, revision: state.revision + 1 })
@@ -127,8 +131,9 @@ export async function initializeIntelligence(enabled: boolean) {
       setTimeout(() => acceptAuth(session), 0)
     })
     AppState.addEventListener('change', (status) => {
-      if (status === 'active') { touchIntelligenceSession(); void flushIntelligenceEvents() }
+      if (status === 'active') { touchIntelligenceSession(); recordConsumerOpen(); recordConsumerVisit(); void flushIntelligenceEvents() }
       else {
+        if (status === 'background') foregroundRecorded = false
         if (flushTimer !== null) clearTimeout(flushTimer)
         flushTimer = null
         persist()
@@ -137,7 +142,7 @@ export async function initializeIntelligence(enabled: boolean) {
       }
     })
     setInterval(() => {
-      if (AppState.currentState === 'active') void flushIntelligenceEvents()
+      if (AppState.currentState === 'active') { recordConsumerVisit(); void flushIntelligenceEvents() }
     }, 15_000)
     // Resume a persisted outbox on cold start, not at the next interval tick.
     void flushIntelligenceEvents()
@@ -179,24 +184,44 @@ export async function setIntelligenceConsent(enabled: boolean) {
 }
 
 export function touchIntelligenceSession() {
-  if (consent && Date.now() - lastActivity > IDLE) newSession()
-  lastActivity = Date.now()
+  try {
+    if (consent && Date.now() - lastActivity > IDLE) newSession()
+    lastActivity = Date.now()
+  } catch { /* Optional session creation cannot break a business callback. */ }
   return state.analytics
 }
 
-function enqueue(payload: Payload, context = touchIntelligenceSession()): boolean {
+function enqueue(payload: Payload, context: AnalyticsContext | null | undefined = undefined): boolean {
+  try {
+  if (context === undefined) context = touchIntelligenceSession()
   if (!consent || !context || context.session_id !== state.analytics?.session_id) return false
   const event: Event = {
-    ...payload, event_id: randomUUID(), schema_version: 1, occurred_at: new Date().toISOString(),
+    environment: __DEV__ ? 'develop' : 'release', ...payload, event_id: randomUUID(), schema_version: 1, occurred_at: new Date().toISOString(),
     session_id: context.session_id, session_started_at: context.session_started_at,
   }
   // Every producer below has bounded identifiers, never user-entered text.
   if (JSON.stringify(event).length > 2000) return false
   events = [...events.filter((item) => Date.parse(item.occurred_at) > Date.now() - MAX_AGE), event].slice(-200)
   persist()
-  if (events.length >= 20) void flushIntelligenceEvents()
+  if (events.length >= 20) scheduleFlush(0)
   else scheduleFlush()
   return true
+  } catch { return false }
+}
+
+// One event per session and Beijing day, including a visible app spanning midnight.
+export function recordConsumerVisit() {
+  if (!consent || AppState.currentState !== 'active' || !state.analytics || !visitLanguage) return false
+  const day = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)
+  const key = `${state.analytics.session_id}:${day}:${visitLanguage}`
+  if (visitKeys.has(key)) return false
+  if (!enqueue({ event_name: 'consumer_visit', environment: __DEV__ ? 'develop' : 'release', language: visitLanguage }, state.analytics)) return false
+  visitKeys.add(key)
+  return true
+}
+
+export function setIntelligenceLanguage(language: VisitLanguage) {
+  visitLanguage = language
 }
 
 // Identity and raw delivery have independent locks/backoff. A slow or failed
@@ -290,6 +315,21 @@ export function isUUID(value: unknown): value is string {
 }
 
 let cityDirectory = new Map<string, string>()
+let foregroundRecorded = false
+export function recordConsumerOpen() {
+  try {
+    if (foregroundRecorded || !consent || !state.analytics || AppState.currentState !== 'active') return
+    if (enqueue({ event_name: 'consumer_open' })) foregroundRecorded = true
+  } catch { /* Analytics cannot affect navigation. */ }
+}
+export function recordConsumerAction(action: 'search_completed' | 'tap_succeeded' | 'follow_succeeded', fields: Payload = {}) {
+  try {
+    const properties: Payload = { event_name: 'consumer_action', action }
+    if (isUUID(fields.tenant_id)) properties.tenant_id = fields.tenant_id
+    for (const key of ['created_drink','created_venue']) if (typeof fields[key] === 'boolean') properties[key] = fields[key]
+    enqueue(properties)
+  } catch { /* Never propagate into a successful business mutation. */ }
+}
 let selectedCity: string | null = null
 export function setIntelligenceCities(cities: { source_city: string; city_code: string }[]) {
   cityDirectory = new Map(cities.map((city) => [city.source_city, city.city_code]))
@@ -306,6 +346,8 @@ const validIds = (properties: Payload) => Object.fromEntries(Object.entries(prop
 export function observeIntelligenceClick(name: string, properties: Payload) {
   if (!consent) return
   touchIntelligenceSession()
+  if (name === 'search_completed') { recordConsumerAction('search_completed'); return }
+  if (name === 'drink_light_succeeded') { recordConsumerAction('tap_succeeded', properties); return }
   const source = typeof properties.source === 'string' ? properties.source : 'direct'
   const ids = validIds({ tenant_id: properties.tenant_id, product_id: properties.product_id,
     source_drink_id: properties.drink_id, activity_id: properties.event_id })
