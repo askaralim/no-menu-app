@@ -615,7 +615,7 @@ const styles = StyleSheet.create({
   emptyWrap: { alignItems: 'center', paddingVertical: 24 },
   emptyText: { color: T.muted, fontSize: 16, marginTop: 12 },
   sheetOverlay: { flex: 1, justifyContent: 'flex-end' },
-  sheetBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.55)' },
+  sheetBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.55)' },
   sheet: {
     backgroundColor: T.background,
     borderTopLeftRadius: 20,

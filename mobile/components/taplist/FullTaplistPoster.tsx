@@ -1,6 +1,6 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { Image, Platform, StyleSheet, Text, View } from 'react-native'
-import ViewShot from 'react-native-view-shot'
+import ViewShot, { type ViewShotRef } from 'react-native-view-shot'
 
 import type { DraftDrink } from '../../lib/taplistOwnerApi'
 import { withOssImageStyle } from '../../lib/ossImageUrl'
@@ -86,7 +86,7 @@ export const FullTaplistPoster = forwardRef<FullTaplistPosterHandle, Props>(
     { barName, drinks, showPrices, theme, layout, output, qrImageUrl, onReadyChange, onQrLoadError },
     ref,
   ) {
-    const shots = useRef<Array<ViewShot | null>>([])
+    const shots = useRef<Array<ViewShotRef | null>>([])
     const loadedDrinkIds = useRef(new Set<string>())
     const currentDrinkIds = useRef(new Set<string>())
     const [loadedArtworkCount, setLoadedArtworkCount] = useState(0)

@@ -67,7 +67,7 @@ export function MerchantUpdateSheet({
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.68)' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.68)' },
   sheet: {
     maxHeight: '84%',
     paddingHorizontal: SPACING.xl,

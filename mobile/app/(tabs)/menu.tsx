@@ -90,7 +90,7 @@ function CatalogDrinkRow({
   onRestore,
   onMore,
 }: CatalogDrinkRowProps) {
-  const moreRef = useRef<View>(null)
+  const moreRef = useRef<React.ComponentRef<typeof View>>(null)
   const onTonight = isOnTonight(drink)
   const tapLabel = tonightTapLabel(drink)
   const name = drink.display_name || drink.name
@@ -553,7 +553,7 @@ function Catalog({ tenantId }: { tenantId: string | null }) {
           onRefresh={onRefresh}
           contentContainerStyle={[styles.listContent, categories.length === 0 && styles.listContentEmpty]}
           ListHeaderComponent={
-            categories.length === 0 ? null : (
+            categories.length === 0 ? undefined : (
               <Text style={styles.categoryPolicyHint}>
                 关闭后公开酒单不显示该分类，商品仍保留在商品库。
               </Text>

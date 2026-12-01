@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { Image, Platform, StyleSheet, Text, View } from 'react-native'
-import ViewShot from 'react-native-view-shot'
+import ViewShot, { type ViewShotRef } from 'react-native-view-shot'
 import { normalizePosterCapture } from '../../lib/posterCapture'
 import type { DraftDrink } from '../../lib/taplistOwnerApi'
 import { PUBLIC_STATUS_LABELS } from '../../lib/taplistTheme'
@@ -156,7 +156,7 @@ export const TonightSharePoster = forwardRef<TonightSharePosterHandle, Props>(
     { barName, drinks, showPrices, qrImageUrl, onReadyChange, onQrLoadError },
     ref,
   ) {
-    const shotRef = useRef<ViewShot>(null)
+    const shotRef = useRef<ViewShotRef>(null)
     const loadedIds = useRef(new Set<string>())
     const drinkIdsRef = useRef(new Set<string>())
     const [loadedCount, setLoadedCount] = useState(0)

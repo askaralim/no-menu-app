@@ -599,7 +599,7 @@ export default function DrinkEditSheet({
         image_url: product.image_url || applied.image_url,
         profile: {
           ...applied.profile,
-          brewery: recognizedDraft.profile.brewery || applied.profile.brewery,
+          brewery: product.company_canonical_name || recognizedDraft.profile.brewery || applied.profile.brewery,
           beer_style: recognizedDraft.profile.beer_style || applied.profile.beer_style,
           abv: recognizedDraft.profile.abv ?? applied.profile.abv,
           country: recognizedDraft.profile.country || applied.profile.country,
@@ -1665,7 +1665,7 @@ const styles = StyleSheet.create({
   noMatchRecognizeText: { color: T.background, fontSize: 13, fontWeight: '800' },
   recognitionNotice: { color: T.goldSoft, fontSize: 13, lineHeight: 18, marginBottom: 8 },
   recognitionOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: 20,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,

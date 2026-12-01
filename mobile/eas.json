@@ -19,12 +19,17 @@
       "autoIncrement": true,
       "environment": "production",
       "env": {
-        "EAS_BUILD_NO_EXPO_GO_WARNING": "1"
+        "EAS_BUILD_NO_EXPO_GO_WARNING": "1",
+        "SHARP_IGNORE_GLOBAL_LIBVIPS": "1"
       },
       "channel": "production"
     }
   },
   "submit": {
-    "production": {}
+    "production": {
+      "ios": {
+        "ascAppId": "6761728061"
+      }
+    }
   }
 }

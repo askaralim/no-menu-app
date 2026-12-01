@@ -37,7 +37,7 @@ export default function TapNumberSheet({
   onClose,
   onSelect,
 }: Props) {
-  const scrollRef = useRef<ScrollView>(null)
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null)
 
   const occupantByTap = useMemo(() => {
     const map = new Map<number, DraftDrink>()
@@ -138,7 +138,7 @@ export default function TapNumberSheet({
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.55)' },
-  backdrop: { ...StyleSheet.absoluteFillObject },
+  backdrop: { ...StyleSheet.absoluteFill },
   sheet: {
     backgroundColor: T.surfaceSolid,
     borderTopLeftRadius: 20,

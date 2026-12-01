@@ -35,6 +35,7 @@ export interface TaplistDraft {
 }
 
 export interface ProductSearchResult {
+  company_canonical_name?: string | null
   id: string
   name: string
   name_en: string | null
@@ -76,7 +77,7 @@ export async function loadOwnerTaplist(
   tenantId?: string | null,
   signal?: AbortSignal,
 ): Promise<OwnerTaplistPayload> {
-  let payloadRequest = supabase.rpc('get_owner_taplist_payload', {
+  let payloadRequest = supabase.rpc(breweryReadRpc('get_owner_taplist_payload'), {
     p_tenant_id: tenantId ?? null,
   })
   if (signal) payloadRequest = payloadRequest.abortSignal(signal)
@@ -707,7 +708,7 @@ export async function setCategoryVisibility(categoryId: string, visible: boolean
 export async function searchDrinkProducts(query: string): Promise<ProductSearchResult[]> {
   const q = query.trim()
   if (!q) return []
-  const { data, error } = await supabase.rpc('search_drink_products', { p_query: q })
+  const { data, error } = await supabase.rpc(breweryReadRpc('search_drink_products'), { p_query: q })
   if (error) throw new Error(error.message)
   const res = data as { ok: boolean; results?: ProductSearchResult[] }
   return res?.results ?? []
@@ -847,4 +848,8 @@ function translateError(message: string): string {
     return '该规格已有点单记录，无法直接删除。请刷新后重试（系统会自动停用旧规格）。'
   }
   return m
+}
+
+function breweryReadRpc(name: string) {
+  return process.env.EXPO_PUBLIC_CANONICAL_BREWERIES === '1' ? `${name}_canonical` : name
 }

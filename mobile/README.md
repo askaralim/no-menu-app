@@ -2,11 +2,14 @@
 
 Home-screen / App Store display name: **No Menu Tonight** (`expo.name` in `app.json`).  
 App Store subtitle (listed v1): **酒吧实时酒单管理**.  
+
+**2026-11-22 · POS iOS production OTA** — 产品负责人已确认酒单图片更新通过线上验证。商家导出「完整酒单」或「今晚上新」时可选「不加入二维码」，默认仍为「网页码」。二维码选项已加宽，文字单行显示。见[商家操作说明](../supabase/OWNER_USER_GUIDE.md#导出酒单图片)。
+
 **Status (2026-11-03): App Store `1.1.2` build 24 + production OTA live.** The current OTA includes beer-label recognition, unified drink entry, product-pool search parity, multi-store switching, tap lifecycle and keg records, paginated operation history, brewery labels, safe operator names and the lightweight new-feature reminder. Follow-up hotfixes for the iOS Modal transition and preserving the target tap through recognition/save are verified in production.
 
 Recognition OTA record: [`docs/POS_RECOGNITION_OTA_2026-10-23.md`](./docs/POS_RECOGNITION_OTA_2026-10-23.md) · flow: [`docs/DRINK_ENTRY_AND_RECOGNITION_FLOW.md`](./docs/DRINK_ENTRY_AND_RECOGNITION_FLOW.md) · status and lifecycle actions: [`docs/TAPLIST_STATUS_ACTION_FLOW.md`](./docs/TAPLIST_STATUS_ACTION_FLOW.md).
 
-**Next OTA (pending, not live):** hide the「记录换桶」entry when a drink is「即将上新」. The client handler and server already reject that operation, so this is a JavaScript-only UI consistency fix with no schema, native dependency or lifecycle-data change.
+**2026-11-22 · Keg-change entry fix published** — The iOS production OTA group `d4d987ed-0b40-46be-96ef-64c47d4526e3` points to commit `b430434`, which hides「记录换桶」for「即将上新」drinks. See the [status flow](docs/TAPLIST_STATUS_ACTION_FLOW.md#状态规则).
 
 ASC docs: [`docs/APP_STORE_CONNECT_1.1.2.md`](./docs/APP_STORE_CONNECT_1.1.2.md) (current binary) · [`docs/APP_STORE_CONNECT_1.1.1.md`](./docs/APP_STORE_CONNECT_1.1.1.md) (previous) · [`docs/APP_STORE_CONNECT_1.1.0.md`](./docs/APP_STORE_CONNECT_1.1.0.md) (historical) · [`docs/APP_STORE_LISTED_V1.md`](./docs/APP_STORE_LISTED_V1.md) (`1.0.0` baseline) · agent notes: [`AGENTS.md`](./AGENTS.md) · index: [`../docs/INDEX.md`](../docs/INDEX.md).
 

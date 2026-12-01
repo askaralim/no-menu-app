@@ -69,7 +69,7 @@ export default function TonightShareSheet({ visible, draft, onClose }: Props) {
   const [posterReady, setPosterReady] = useState(false)
   const [webQrImageUrl, setWebQrImageUrl] = useState<string | null>(null)
   const [miniProgramCodeUrl, setMiniProgramCodeUrl] = useState<string | null>(null)
-  const [qrKind, setQrKind] = useState<'web' | 'mini'>('web')
+  const [qrKind, setQrKind] = useState<'none' | 'web' | 'mini'>('web')
   const [qrLoading, setQrLoading] = useState(false)
   const [qrLoadFailed, setQrLoadFailed] = useState(false)
 
@@ -117,13 +117,11 @@ export default function TonightShareSheet({ visible, draft, onClose }: Props) {
     }
   }, [draft.tenant.id, visible])
 
-  const qrImageUrl = qrKind === 'mini' && miniProgramCodeUrl
-    ? miniProgramCodeUrl
-    : webQrImageUrl
+  const includeQr = qrKind !== 'none'
+  const qrImageUrl = { none: null, web: webQrImageUrl, mini: miniProgramCodeUrl }[qrKind]
 
   useEffect(() => {
     setQrLoadFailed(false)
-    setPosterReady(false)
   }, [qrImageUrl])
 
   const selected = useMemo(
@@ -217,7 +215,7 @@ export default function TonightShareSheet({ visible, draft, onClose }: Props) {
     }
   }
 
-  const actionsBusy = sharing || saving || qrLoading || !posterReady
+  const actionsBusy = sharing || saving || (includeQr && qrLoading) || !posterReady
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
@@ -236,14 +234,16 @@ export default function TonightShareSheet({ visible, draft, onClose }: Props) {
           </View>
 
           <View style={styles.qrOptions}>
-            <SettingRow label="二维码" last>
+            <Text style={styles.settingLabel}>二维码</Text>
+            <View style={[styles.settingChoices, styles.qrChoices]}>
+              <Choice label="不加入二维码" wide selected={!includeQr} onPress={() => setQrKind('none')} />
               <Choice label="网页码" selected={qrKind === 'web'} onPress={() => setQrKind('web')} />
               {miniProgramCodeUrl ? (
                 <Choice label="小程序码" selected={qrKind === 'mini'} onPress={() => setQrKind('mini')} />
               ) : null}
-            </SettingRow>
+            </View>
             <Text style={styles.settingNote}>
-              {qrKind === 'mini' && miniProgramCodeUrl
+              {!includeQr ? '仅导出酒单图片。' : qrKind === 'mini' && miniProgramCodeUrl
                 ? '微信扫码直接进入小程序；适合微信群、朋友圈和微信内传播。'
                 : '任何扫码工具都能打开网页酒单；适合通用分享和线下物料。'}
             </Text>
@@ -343,11 +343,11 @@ export default function TonightShareSheet({ visible, draft, onClose }: Props) {
             </View>
           ) : null}
           <Text style={styles.previewHint}>
-            {qrLoading
+            {includeQr && qrLoading
               ? '正在加载门店二维码…'
-              : qrLoadFailed
+              : includeQr && qrLoadFailed
                 ? '门店二维码加载失败，本次图片将不显示二维码。'
-                : !qrImageUrl
+                : includeQr && !qrImageUrl
                   ? `${qrKind === 'mini' ? '小程序码' : '网页二维码'}尚未开通，本次图片将不显示二维码。`
                   : exportKind === 'full'
                     ? fullLayout === 'landscape'
@@ -390,14 +390,14 @@ export default function TonightShareSheet({ visible, draft, onClose }: Props) {
   )
 }
 
-function Choice({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+function Choice({ label, selected, onPress, wide }: { label: string; selected: boolean; onPress: () => void; wide?: boolean }) {
   return (
     <TouchableOpacity
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      style={[styles.choice, selected && styles.choiceSelected]}
+      style={[styles.choice, wide && styles.choiceWide, selected && styles.choiceSelected]}
       onPress={onPress}>
-      <Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{label}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.choiceText, selected && styles.choiceTextSelected]}>{label}</Text>
     </TouchableOpacity>
   )
 }
@@ -417,7 +417,8 @@ const styles = StyleSheet.create({
   title: { color: T.text, fontSize: 24, fontWeight: '800' },
   selectionContent: { padding: 20, paddingBottom: 130 },
   kindTabs: { flexDirection: 'row', gap: 3, marginBottom: 20, padding: 3, borderRadius: 11, backgroundColor: T.surfaceSolid, borderWidth: 1, borderColor: T.borderFaint },
-  qrOptions: { borderRadius: 14, borderWidth: 1, borderColor: T.borderFaint, backgroundColor: T.surfaceSolid, paddingHorizontal: 14, paddingBottom: 12, marginBottom: 18 },
+  qrOptions: { borderRadius: 14, borderWidth: 1, borderColor: T.borderFaint, backgroundColor: T.surfaceSolid, paddingHorizontal: 14, paddingVertical: 12, gap: 8, marginBottom: 18 },
+  qrChoices: { width: '100%' },
   fullOptions: { borderRadius: 14, borderWidth: 1, borderColor: T.borderFaint, backgroundColor: T.surfaceSolid, paddingHorizontal: 14, marginBottom: 22 },
   settingRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: T.borderFaint },
   settingRowLast: { borderBottomWidth: 0 },
@@ -428,6 +429,7 @@ const styles = StyleSheet.create({
   settingNote: { color: T.muted, fontSize: 12, lineHeight: 17 },
   choice: { minHeight: 36, flex: 1, borderRadius: 8, borderWidth: 1, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   choiceSelected: { borderColor: T.goldBorder, backgroundColor: T.goldFill },
+  choiceWide: { flex: 1.65 },
   choiceText: { color: T.muted, fontSize: 13, fontWeight: '700' },
   choiceTextSelected: { color: T.gold },
   fullSummary: { color: T.muted, fontSize: 13, paddingTop: 12, paddingBottom: 14 },

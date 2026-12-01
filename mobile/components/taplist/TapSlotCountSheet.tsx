@@ -89,7 +89,7 @@ export default function TapSlotCountSheet({
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.58)' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.58)' },
   sheet: {
     backgroundColor: T.surfaceSolid,
     borderTopLeftRadius: 18,

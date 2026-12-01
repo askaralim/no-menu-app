@@ -166,7 +166,7 @@ export default function DrinkStatusSheet({
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.62)' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.62)' },
   sheet: {
     backgroundColor: T.surfaceSolid,
     borderTopLeftRadius: 20,

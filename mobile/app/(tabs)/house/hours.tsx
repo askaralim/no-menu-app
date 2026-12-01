@@ -18,7 +18,7 @@ const sameSlots = (left: Slot[], right: Slot[]) => JSON.stringify(left) === JSON
 function ClockColumn({ label, options, value, select }: {
   label: string; options: string[]; value: string; select: (value: string) => void
 }) {
-  const list = useRef<ScrollView>(null)
+  const list = useRef<React.ComponentRef<typeof ScrollView>>(null)
   const initial = useRef(value)
   return <View style={s.column}>
     <Text style={s.muted}>{label}</Text>
