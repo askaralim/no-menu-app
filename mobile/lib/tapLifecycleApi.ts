@@ -105,6 +105,71 @@ export type TapLifecycleSessions = {
   items: TapLifecycleSession[]
 }
 
+export type TapMonthlyView = 'started' | 'ended' | 'month_end'
+export type TapMonthlyCycle = {
+  session_id: string
+  drink_name: string | null
+  raw_style: string | null
+  style_group_key: string
+  style_group_label: string
+  accuracy: TapLifecycleAccuracy
+  status: 'ended' | 'month_end'
+  started_at: string | null
+  ended_at: string | null
+  end_reason: string | null
+  start_tap: number | null
+  end_tap: number | null
+  month_end_tap: number | null
+  completed_duration_seconds: number | null
+  elapsed_at_month_end_seconds: number | null
+}
+
+type TapMonthlyStyleStats = {
+  completed_count: number
+  incomplete_count: number
+  median_duration_seconds: number | null
+}
+
+export type TapMonthlyStyleGroup = TapMonthlyStyleStats & {
+  style_group_key: string
+  style_group_label: string
+  raw_styles: (TapMonthlyStyleStats & { raw_style: string | null })[]
+}
+
+export type TapMonthlyReport = {
+  ok: true
+  tenant_id: string
+  month: string
+  month_start: string
+  month_end: string
+  timezone: 'Asia/Shanghai'
+  data_since: string | null
+  read_at: string
+  report_version: string
+  style_mapping_version: string
+  summary: TapMonthlyStyleStats & {
+    started_count: number
+    cross_month_count: number
+    month_end_count: number
+  }
+  views: Record<TapMonthlyView, string[]>
+  cycles: TapMonthlyCycle[]
+  style_groups: TapMonthlyStyleGroup[]
+}
+
+export type TapMonthlyEvent = {
+  event_id: string
+  action: TapLifecycleAction
+  occurred_at: string
+  from_tap: number | null
+  to_tap: number | null
+  end_reason: string | null
+}
+
+export type TapMonthlyDetail =
+  | { ok: true; session_id: string; report_version: string; timeline: TapMonthlyEvent[] }
+  | { ok: false; code: 'report_changed' }
+
 function finiteNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
@@ -264,4 +329,34 @@ export async function listTapLifecycleSessions(
     status,
     items: Array.isArray(payload.items) ? (payload.items as TapLifecycleSession[]) : [],
   }
+}
+
+export async function getTapMonthlyReport(tenantId: string, month: string): Promise<TapMonthlyReport> {
+  const { data, error } = await supabase.rpc('get_tap_lifecycle_monthly_report', {
+    p_tenant_id: tenantId, p_month: month,
+  })
+  if (error) throw new Error(error.code === 'PGRST202' ? '酒单月报暂未开放' : '暂时无法读取月报')
+  if (data?.ok !== true || data.tenant_id !== tenantId || data.month !== month
+      || !data.report_version || !data.summary || !Array.isArray(data.cycles)
+      || !Array.isArray(data.style_groups) || !Array.isArray(data.views?.started)
+      || !Array.isArray(data.views?.ended) || !Array.isArray(data.views?.month_end)) {
+    throw new Error('月报数据不完整')
+  }
+  return data as TapMonthlyReport
+}
+
+export async function getTapMonthlyDetail(
+  report: TapMonthlyReport, sessionId: string, view: TapMonthlyView,
+): Promise<TapMonthlyDetail> {
+  const { data, error } = await supabase.rpc('get_tap_lifecycle_monthly_cycle_detail', {
+    p_tenant_id: report.tenant_id, p_month: report.month, p_session_id: sessionId,
+    p_view: view, p_report_version: report.report_version,
+  })
+  if (error) throw new Error('暂时无法读取周期详情')
+  if (data?.ok === false && data.code === 'report_changed') return { ok: false, code: 'report_changed' }
+  if (data?.ok !== true || data.session_id !== sessionId
+      || data.report_version !== report.report_version || !Array.isArray(data.timeline)) {
+    throw new Error('周期详情不完整')
+  }
+  return data as TapMonthlyDetail
 }

@@ -563,6 +563,22 @@ export default function TapDataScreen() {
               </View>
               <Ionicons name="chevron-forward" size={18} color={THEME.faint} />
             </TouchableOpacity>
+            <View style={styles.currentDivider} />
+            <TouchableOpacity
+              onPress={() => router.push('/(tabs)/house/tap-monthly-report' as any)}
+              activeOpacity={0.75}
+              accessibilityRole="button"
+              style={styles.sessionsLink}
+            >
+              <View style={styles.sessionsLinkIcon}>
+                <Ionicons name="calendar-outline" size={19} color={THEME.gold} />
+              </View>
+              <View style={styles.sessionsLinkBody}>
+                <Text style={styles.sessionsLinkTitle}>酒单月报</Text>
+                <Text style={styles.sessionsLinkText}>按自然月回看风格轮转和全部周期</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={THEME.faint} />
+            </TouchableOpacity>
           </View>
 
           <View style={styles.dataSinceRow}>
