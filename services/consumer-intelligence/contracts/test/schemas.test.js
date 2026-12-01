@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ajv, base, fixture, invalid, readJson, schemaFiles, valid, validate } from './validation.js'
 
-test('all independent JSON schemas compile', () => assert.equal(schemaFiles.length, 32))
+test('all independent JSON schemas compile', () => assert.equal(schemaFiles.length, 33))
 for (const row of valid) test(`valid fixture: ${row.name}`, () => {
   const result = validate(row.schema, row.data)
   assert.equal(result.ok, true, JSON.stringify(result.errors))
@@ -31,9 +31,9 @@ test('OpenAPI examples and inline schemas use the same validation registry', asy
   assert.ok(count >= 15, `only ${count} OpenAPI examples validated`)
 })
 
-test('thirteen event schema branches are mutually exclusive', () => {
+test('fourteen event schema branches are mutually exclusive', () => {
   const union = ajv.getSchema(base + 'events/event.schema.json').schema
-  assert.equal(union.oneOf.length, 13)
+  assert.equal(union.oneOf.length, 14)
   for (const row of valid.filter(r => r.schema === 'events/event.schema.json')) {
     const matches = union.oneOf.filter(r => ajv.getSchema(new URL(r.$ref, base + 'events/event.schema.json').href)(row.data))
     assert.equal(matches.length, 1)
@@ -75,4 +75,29 @@ test('consumer visits contain no route, identity claims or personal data',()=>{
   for(const fields of [{user_id:'secret'},{url:'https://example.com/private'},{environment:'production'},{language:'fr'},{source:'admin'}]) {
     assert.equal(validate('events/event.schema.json',{...event,...fields}).ok,false)
   }
+})
+
+test('search additions keep old clicks valid and reject text, fabricated ranking and venue fields', () => {
+  const schema = 'events/event.schema.json'
+  const previous = fixture('search_result_opened')
+  const brewery = { ...previous, result: { type: 'brewery' } }
+  const alternate = { ...previous, source: 'search_alternate', result: { type: 'bar' } }
+  delete alternate.display_position
+  const failure = { ...alternate, event_name: 'search_failed', source: 'search', stage: 'query' }
+  delete failure.result
+  delete failure.search_id
+  const { result, source, selected_city_code, display_position, search_id, ...envelope } = previous
+  const oldCompletion = { ...envelope, event_name: 'consumer_action', environment: 'release', action: 'search_completed' }
+  const completion = { ...oldCompletion, search: { source: 'search', selected_city_code, search_id, filter_type: 'text', result_count: 0, intent: 'brewery_style' } }
+  for (const event of [previous, brewery, alternate, failure, oldCompletion, completion]) {
+    assert.deepEqual(validate(schema, event), { ok: true, errors: null })
+  }
+  for (const event of [
+    { ...brewery, result: { type: 'brewery', tenant_id: previous.event_id } },
+    { ...alternate, display_position: 1 },
+    { ...brewery, result: { type: 'bar' } },
+    { ...failure, stage: 'user text' },
+    { ...completion, action: 'tap_succeeded' },
+    { ...completion, search: { ...completion.search, query: 'private search' } },
+  ]) assert.equal(validate(schema, event).ok, false)
 })

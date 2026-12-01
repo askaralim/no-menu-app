@@ -27,7 +27,7 @@ V1 API 契约最初冻结于2026-10-31；本次仅兼容增加 Reason 可选字�
 | 风格分类与匹配 | 已批准的 Taxonomy V2 修正、canonical 单品覆盖、Exact及有向Generic Bridge | 证据不足的风格仍为Unknown；不以100%覆盖率为目标 |
 | 排序与列表 | λ=1.0、Follow1.15、同店TAP排除、canonical去重；首页6款为完整20款前缀 | 不保证凑足数量；真实点击、尝新与TAP转化改善尚未证实 |
 | 推荐解释 | Reason V2真实聚合计数、包含Unknown的分母、历史解释固定；服务端真实Instance验收通过 | Taplist 用户使用验收已确认；小程序正式版登录后的端到端展示复验尚待记录 |
-| 客户端发布 | Taplist 生产 OTA 已发布并获用户验收；小程序 1.5.0 正式 Feed/活动采集开关已开启 | 用户于2026-11-11确认小程序已发布；Taplist后续按钮增量不自动视为已有OTA内容 |
+| 客户端发布 | Taplist 生产 OTA 已发布。正式 Feed 和活动采集随小程序 1.5.0 上线，当前小程序 1.5.3 已上线并获产品负责人验收 | 小程序版本见 [1.5.3 发布记录](../../../no-menu-miniprogram/docs/releases/2026-11-21-v1.5.3.md)，各端事件覆盖见 [每日消费者访问](DAILY_VISITS.md) |
 | 运行保障 | 多Bundle、持久刷新需求、断连恢复、可信部署及E1-aware回退 | 外部告警、自动保留期清理调度、完整数据恢复演练仍有待办；维护工具本身已实现 |
 | 效果分析 | 浏览与Feed事件采集、浏览→TAP的Assisted Visit关联计算 | 完整商户报表、可更正/撤销的长期归因结果及真实转化效果验证未完成；关联不能等同于真实到店 |
 
@@ -116,7 +116,10 @@ Batch 的 installation 是事件原始安装上下文，不随上传账号改变
 | --- | --- | --- |
 | `beer_opened` | 至少一个 `product_id / source_drink_id` | 明确的 `tenant_id` 上下文；不能把酒款来源店自动当成浏览店 |
 | `bar_opened` | `tenant_id` | 无 |
-| `search_result_opened` | `result.type` 对应的酒/店/活动标识、`display_position` | `search_id`、酒款结果明确的门店上下文 |
+| `search_result_opened` | 主列表有 `display_position`；酒款、酒吧、酒厂和活动使用各自的结果类型 | `search_id`、酒款明确的门店上下文、酒厂已知的 `company_id`；同名补充入口无列表位置 |
+| `search_failed` | `stage` 为 `discovery/query/pagination` | 无 |
+
+`consumer_action/search_completed` 保持兼容旧包，可附 `search` 对象记录城市、来源、筛选类型、首批去重数量、识别类型及可用的 `search_id`。新版搜索只通过 ECS 上报。发布须先更新 Consumer Intelligence collector，再发客户端。
 | `activity_opened` | `activity_id` | `tenant_id` |
 | `city_changed` | 可空 `from_city_code`、`to_city_code` | 无 |
 | `map_navigation_clicked` | `tenant_id / provider` | 无 |

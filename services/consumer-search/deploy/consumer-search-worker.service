@@ -1,0 +1,21 @@
+[Unit]
+Description=No Menu Consumer Search synchronization worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=nomenu-search
+Group=nomenu-search
+WorkingDirectory=/opt/no-menu/consumer-search
+Environment=CANONICAL_BREWERIES=1
+EnvironmentFile=/etc/no-menu/consumer-search-worker.env
+ExecStart=/opt/node26/bin/node src/worker.js
+TimeoutStartSec=90
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+MemoryMax=256M
+CPUQuota=40%
+TasksMax=48

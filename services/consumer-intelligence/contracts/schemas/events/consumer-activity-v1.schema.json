@@ -43,6 +43,21 @@
             "target_loaded"
           ]
         },
+        "search": {
+          "type": "object",
+          "properties": {
+            "source": { "enum": ["search", "brewery_directory"] },
+            "selected_city_code": {
+              "anyOf": [{ "$ref": "../common/primitives.schema.json#/$defs/city" }, { "type": "null" }]
+            },
+            "search_id": { "$ref": "../common/primitives.schema.json#/$defs/uuid" },
+            "filter_type": { "enum": ["text", "style", "brewery"] },
+            "intent": { "enum": ["bar", "beer", "brewery", "style", "brewery_style"] },
+            "result_count": { "$ref": "../common/primitives.schema.json#/$defs/nonnegative" }
+          },
+          "required": ["source", "selected_city_code", "filter_type", "result_count"],
+          "additionalProperties": false
+        },
         "tenant_id": {
           "$ref": "../common/primitives.schema.json#/$defs/uuid"
         },
@@ -97,6 +112,16 @@
         "environment"
       ],
       "allOf": [
+        {
+          "if": { "required": ["search"] },
+          "then": {
+            "required": ["action"],
+            "properties": {
+              "event_name": { "const": "consumer_action" },
+              "action": { "const": "search_completed" }
+            }
+          }
+        },
         {
           "if": {
             "properties": {

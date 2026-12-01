@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.nomenu.invalid/v1/events/search-failed-v1.schema.json",
+  "allOf": [
+    { "$ref": "./envelope.schema.json" },
+    {
+      "type": "object",
+      "properties": {
+        "event_name": { "const": "search_failed" },
+        "schema_version": { "const": 1 },
+        "source": { "const": "search" },
+        "selected_city_code": {
+          "anyOf": [{ "$ref": "../common/primitives.schema.json#/$defs/city" }, { "type": "null" }]
+        },
+        "stage": { "enum": ["discovery", "query", "pagination"] }
+      },
+      "required": ["event_name", "schema_version", "source", "selected_city_code", "stage"]
+    }
+  ],
+  "unevaluatedProperties": false
+}

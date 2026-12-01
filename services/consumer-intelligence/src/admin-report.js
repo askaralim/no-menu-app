@@ -48,7 +48,7 @@ export async function adminReport(pool, scope) {
       count(DISTINCT installation_id)::int AS installations
       FROM selected WHERE venue IS NOT NULL AND name IN ('bar_opened','beer_opened','feed_item_opened')
       GROUP BY venue ORDER BY count(*) DESC LIMIT 50`)
-    const cities = await query(`SELECT COALESCE(enrichment->>'city_code',raw->>'selected_city_code','unknown') AS city,
+    const cities = await query(`SELECT COALESCE(enrichment->>'city_code',raw->>'selected_city_code',raw#>>'{search,selected_city_code}','unknown') AS city,
       count(*)::int AS events,count(DISTINCT installation_id)::int AS installations FROM selected GROUP BY city ORDER BY events DESC`)
     const beers = await query(`SELECT venue AS tenant_id,
       COALESCE(enrichment->>'source_drink_id',raw->>'source_drink_id',raw#>>'{result,source_drink_id}') AS source_drink_id,
@@ -92,6 +92,9 @@ export async function adminReport(pool, scope) {
     const beerNames = new Map(catalog.map(v => [`${v.tenant_id}:${v.source_drink_id}`,v.beer_name]))
     const productNames = new Map(catalog.filter(v=>v.product_id).map(v=>[v.product_id,v.beer_name]))
     const names = new Map(catalog.map(v => [v.tenant_id ?? v.id, v.tenant_name ?? v.name ?? v.slug]))
+    const slugs = new Map(catalog.filter(v => v.tenant_slug).map(v => [v.tenant_id, v.tenant_slug]))
+    // Presentation enrichment only; never infer a missing event tenant from its session.
+    visits.entries = visits.entries.map(row => ({ ...row, tenant_slug: slugs.get(row.tenant_id) ?? null }))
     const assisted = (await db.query('SELECT computed_at,visits FROM ci.admin_assisted_visit_summary')).rows[0]
     const assistedVisits = (assisted?.visits ?? []).filter(v => Date.parse(v.first_tap_created_at) >= Date.parse(scope.from) && Date.parse(v.first_tap_created_at) < Date.parse(scope.until))
     const byVenue = new Map()

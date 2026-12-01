@@ -73,9 +73,21 @@
                 }
               },
               "required": [
-                "type",
-                "tenant_id"
+                "type"
               ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "const": "brewery"
+                },
+                "company_id": {
+                  "$ref": "../common/primitives.schema.json#/$defs/uuid"
+                }
+              },
+              "required": ["type"],
               "additionalProperties": false
             },
             {
@@ -108,9 +120,24 @@
         "schema_version",
         "source",
         "selected_city_code",
-        "result",
-        "display_position"
-      ]
+        "result"
+      ],
+      "if": {
+        "properties": { "source": { "const": "search_alternate" } }
+      },
+      "then": {
+        "not": { "required": ["display_position"] },
+        "properties": { "result": { "properties": { "type": { "enum": ["bar", "brewery"] } } } }
+      },
+      "else": {
+        "required": ["display_position"],
+        "properties": {
+          "result": {
+            "if": { "properties": { "type": { "const": "bar" } } },
+            "then": { "required": ["tenant_id"] }
+          }
+        }
+      }
     }
   ],
   "unevaluatedProperties": false

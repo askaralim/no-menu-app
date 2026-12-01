@@ -40,6 +40,7 @@ export function loadConfig(env = process.env) {
     databaseUrl, databaseSsl: tls === 'disable' ? false : { rejectUnauthorized: true, ...(env.CI_DATABASE_CA_FILE ? { ca: readFileSync(env.CI_DATABASE_CA_FILE, 'utf8') } : {}) },
     poolMax: integer(env, 'CI_DB_POOL_MAX', 5, 2, 20),
     port: integer(env, 'PORT', 8791, 1, 65535), host: env.HOST ?? '127.0.0.1',
+    canonicalBreweries: env.CANONICAL_BREWERIES === '1',
     supabaseUrl: supabaseUrl.toString().replace(/\/$/, ''), supabaseAnonKey: required(env, 'SUPABASE_ANON_KEY'),
     serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY?.trim() || null,
     userKeySecret, cursorSecret,

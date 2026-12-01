@@ -530,3 +530,7 @@ Taplist 已记录的生产 OTA group 为 `47314e59-5d47-4d4b-9990-f3f8814ffac5`�
 回退API：`ssh root@47.116.222.78 /root/nomenu-consumer-analytics-20261120/rollback.sh`。回退使用仍支持历史E1 Instance的原Reader，不还原数据库、不删除新资产；若新客户端已发布，回退将失去新增事件契约，应同步评估采集兼容性。
 
 ECS账号渠道摘要入口已部署，但Users详情与账号解析依赖本地Supabase管理员RPC迁移`20261120083241_consumer_admin_account_semantics.sql`，本次ECS授权未执行该迁移；也未部署Web Admin、网页或发布小程序/Taplist。新客户端实采入库仍待体验版验证。脱敏版本与验收记录见`outputs/consumer-analytics-ecs-20261120/`。没有提交或推送。
+
+## 2026-11-30 搜索采集上线与客户端提审
+
+Consumer Intelligence API 已上线新版搜索埋点契约，并通过旧事件兼容性与现有 Feed、Search 回归。小程序 `1.5.4-ci-trial` 已有真实搜索完成、酒厂点击和酒款点击入库。产品负责人确认小程序 `1.5.4` 和 Taplist iOS `1.4.0` 已通过审核并上线；正式版已核对到两端搜索完成及 Taplist 结果点击。部署目录、回滚和体验数据见 [ECS 搜索发布记录](../../docs/SEARCH_ECS_REFACTOR_2026-11-22.md#2026-11-30-生产采集发布)。

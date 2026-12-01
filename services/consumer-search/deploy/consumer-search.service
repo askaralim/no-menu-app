@@ -1,0 +1,25 @@
+[Unit]
+Description=No Menu Consumer Search API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=nomenu-search
+Group=nomenu-search
+WorkingDirectory=/opt/no-menu/consumer-search
+EnvironmentFile=/etc/no-menu/consumer-search-api.env
+ExecStart=/opt/node26/bin/node src/server.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+MemoryMax=192M
+CPUQuota=30%
+TasksMax=48
+
+[Install]
+WantedBy=multi-user.target

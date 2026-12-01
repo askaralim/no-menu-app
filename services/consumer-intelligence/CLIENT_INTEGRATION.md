@@ -60,6 +60,7 @@ Authorization: Bearer <consumer-access-token>
 | surface | 必填：首页home，完整页feed_page；重试不能更换 |
 | feed_instance_id | 必填，由客户端生成UUID；同一次请求重试保留，新的展示/刷新生成新的 |
 | limit | for_you默认20、范围1–20，首页明确传6；latest默认20、上限50，产品首屏使用20 |
+| group_by | 新版全部上新传 `day_venue`，仅支持 latest + feed_page。同一实例每页使用相同值，省略时沿用按上枪时间排序。 |
 | cursor | 仅Latest后续页传服务端next_cursor；视为不透明值，不解码或改写 |
 
 同Instance绑定owner、city、mode、surface及analytics Header对；身份/城市/Tab/分析上下文变化时新建Instance。首次for_you limit=6后不能拿同一Instance扩大到20（409）；可重试更短前缀。刷新cold-start/building/empty到新结果也要新Instance。
@@ -69,7 +70,7 @@ Authorization: Bearer <consumer-access-token>
 Latest首屏示例：
 
 ```http
-GET /api/feed/v1/new-beers?city_code=shanghai&mode=latest&surface=feed_page&feed_instance_id=<new-uuid>&limit=20
+GET /api/feed/v1/new-beers?city_code=shanghai&mode=latest&surface=feed_page&feed_instance_id=<new-uuid>&limit=20&group_by=day_venue
 ```
 
 后续页保持Instance、身份、城市、surface及analytics上下文，追加 `cursor=<URL-encoded-next_cursor>`。仅在 `page.has_more=true` 时继续；分页有效期30分钟，410后创建新Instance。列表固定初始manifest，只移除失效项，不插入新上枪酒；新酒通过用户刷新获得。历史Instance留存30天用于事件归属，不能将分页过期误认为历史记录已经删除。

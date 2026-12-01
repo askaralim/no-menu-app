@@ -12,6 +12,9 @@
       "$ref": "./search-result-opened-v1.schema.json"
     },
     {
+      "$ref": "./search-failed-v1.schema.json"
+    },
+    {
       "$ref": "./activity-opened-v1.schema.json"
     },
     {

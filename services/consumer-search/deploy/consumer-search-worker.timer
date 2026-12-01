@@ -1,0 +1,11 @@
+[Unit]
+Description=Synchronize No Menu search data every minute
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=60s
+RandomizedDelaySec=5s
+Unit=consumer-search-worker.service
+
+[Install]
+WantedBy=timers.target

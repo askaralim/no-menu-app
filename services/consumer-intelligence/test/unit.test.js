@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { config, sourceData } from './data.js'
 import { prepareExport } from '../src/projections.js'
 import { features, rankFeed, rankingSignature, normalizeBeerStyle, DAY, eligible } from '../src/model.js'
-import { newInstance, latestPage, enrichFeedEvent } from '../src/instances.js'
+import { groupByDayVenue, checkInstance, newInstance, latestPage, enrichFeedEvent } from '../src/instances.js'
 import { userKey, createSupabase } from '../src/supabase.js'
 import { loadConfig } from '../src/config.js'
 import { valid } from '../src/schema.js'
@@ -57,6 +57,31 @@ test('full export counts/completeness/time must validate before publication; use
   assert.ok(!JSON.stringify(projection).includes(data.user))
   for (const patch of [{ complete: false }, { counts: {} }, { source_as_of: new Date(now + 1).toISOString() }]) assert.throws(() => prepareExport({ ...data.consumer, ...patch }, 'consumer', config, now))
 })
+test('full Latest groups interleaved venues across pages using city-local midnight', () => {
+  const timezone = 'Asia/Shanghai', now = Date.parse('2026-11-28T17:00:00Z')
+  const legacy = { feed_instance_id: randomUUID(), mode: 'latest', surface: 'feed_page', city_code: 'shanghai', limit: 1 }
+  const query = { ...legacy, group_by: 'day_venue' }
+  assert.ok(valid('feed/request.schema.json', legacy))
+  assert.ok(valid('feed/request.schema.json', query))
+  assert.equal(valid('feed/request.schema.json', { ...query, surface: 'home' }), false)
+  assert.equal(valid('feed/request.schema.json', { ...query, mode: 'for_you' }), false)
+  const rows = ['A', 'B', 'A', 'A'].map((tenant_id, index) => ({
+    tenant_id, item_id: String(index), current_cycle_started_at: new Date(now - (index + 1) * 20 * 60000).toISOString(),
+  }))
+  const items = groupByDayVenue(rows, timezone)
+  const instance = newInstance(query, {}, null, null, items, {}, now, timezone)
+  assert.deepEqual(instance.summary.days, [{ date: '2026-11-29', count: 3 }, { date: '2026-11-28', count: 1 }])
+  assert.throws(() => checkInstance(instance, legacy, {}, null), e => e.code === 'INSTANCE_CONTEXT_CONFLICT')
+  const received = []
+  let cursor
+  do {
+    const page = latestPage(instance, { ...query, cursor }, now, () => true, config.cursorSecret)
+    received.push(...page.items.map(item => item.item_id))
+    cursor = page.page.next_cursor
+  } while (cursor)
+  assert.deepEqual(received, ['0', '2', '1', '3'])
+})
+
 test('instance city is historical; anonymous and missing context remain null', () => {
   const now = Date.now(), query = { feed_instance_id: randomUUID(), mode: 'latest', surface: 'feed_page', city_code: 'qingdao' }
   const profile = { user_key: 'U', source_as_of: new Date(now).toISOString(), home_city_code: 'shanghai' }

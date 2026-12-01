@@ -2,12 +2,31 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import { DAY, MINUTE, iso } from './model.js'
 import { fail } from './errors.js'
 
+function dayFormatter(timezone) {
+  const formatter = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' })
+  return item => {
+    const parts = Object.fromEntries(formatter.formatToParts(new Date(item.current_cycle_started_at)).map(p => [p.type, p.value]))
+    return `${parts.year}-${parts.month}-${parts.day}`
+  }
+}
+
+// Input is newest first, so insertion order also orders venues by their last tap that day.
+export function groupByDayVenue(items, timezone) {
+  const dayOf = dayFormatter(timezone)
+  const groups = new Map()
+  for (const item of items) {
+    const key = dayOf(item) + '/' + item.tenant_id
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(item)
+  }
+  return [...groups.values()].flat()
+}
+
 export function summarize(items, now, timezone) {
   const counts = new Map()
-  const formatter = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' })
+  const dayOf = dayFormatter(timezone)
   for (const item of items) {
-    const parts = Object.fromEntries(formatter.formatToParts(new Date(item.current_cycle_started_at)).map(p => [p.type, p.value]))
-    const date = `${parts.year}-${parts.month}-${parts.day}`
+    const date = dayOf(item)
     counts.set(date, (counts.get(date) ?? 0) + 1)
   }
   return { as_of: iso(now), timezone, total_items: items.length, days: [...counts].sort(([a], [b]) => b.localeCompare(a)).map(([date, count]) => ({ date, count })) }
@@ -17,6 +36,7 @@ export function newInstance(query, analytics, owner, profile, items, metadata, n
   const home = trusted ? profile.home_city_code : null
   return {
     feed_instance_id: query.feed_instance_id, mode: query.mode, city_code: query.city_code, surface: query.surface,
+    ...(query.group_by && { group_by: query.group_by }),
     owner_user_key: owner, analytics_installation_id: analytics['X-Installation-ID'] ?? null,
     analytics_session_id: analytics['X-Analytics-Session-ID'] ?? null,
     created_at: iso(now), pagination_expires_at: iso(now + 30 * MINUTE), record_retention_until: iso(now + 30 * DAY),
@@ -28,7 +48,7 @@ export function newInstance(query, analytics, owner, profile, items, metadata, n
   }
 }
 export function checkInstance(instance, query, analytics, owner) {
-  if (['feed_instance_id', 'city_code', 'mode', 'surface'].some(k => query[k] !== instance[k])
+  if (['feed_instance_id', 'city_code', 'mode', 'surface', 'group_by'].some(k => query[k] !== instance[k])
     || owner !== instance.owner_user_key
     || (analytics['X-Installation-ID'] ?? null) !== instance.analytics_installation_id
     || (analytics['X-Analytics-Session-ID'] ?? null) !== instance.analytics_session_id

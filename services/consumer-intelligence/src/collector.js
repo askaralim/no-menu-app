@@ -6,7 +6,7 @@ import { identityContext, resolveIdentity } from './identity.js'
 import { enrichFeedEvent } from './instances.js'
 import { ServiceError, fail } from './errors.js'
 
-const names = new Set(['beer_route_impression', 'beer_route_map_opened', 'beer_opened', 'bar_opened', 'search_result_opened', 'activity_opened', 'city_changed', 'map_navigation_clicked', 'feed_shown', 'feed_item_impression', 'feed_item_opened', 'campaign_interaction', 'consumer_visit', 'consumer_open', 'consumer_action', 'consumer_entry'])
+const names = new Set(['beer_route_impression', 'beer_route_map_opened', 'beer_opened', 'bar_opened', 'search_result_opened', 'search_failed', 'activity_opened', 'city_changed', 'map_navigation_clicked', 'feed_shown', 'feed_item_impression', 'feed_item_opened', 'campaign_interaction', 'consumer_visit', 'consumer_open', 'consumer_action', 'consumer_entry'])
 export async function ingestBatch(pool, batch, now = Date.now()) {
   assertSchema('events/batch.schema.json', batch, 'INVALID_BATCH')
   return transaction(pool, async client => {

@@ -36,6 +36,8 @@ export function createSupabase(config, fetchImpl = fetch) {
       return { user_key: userKey(user.id, config.userKeySecret), token }
     },
     rpc: (name, body, token) => call('/rest/v1/rpc/' + name, { token, body }),
-    export: scope => call('/rest/v1/rpc/intelligence_export_snapshot_v1', { service: true, body: { p_scope: scope } }),
+    export: scope => scope === 'catalog' && config.canonicalBreweries
+      ? call('/rest/v1/rpc/intelligence_catalog_snapshot_canonical', { service: true, body: {} })
+      : call('/rest/v1/rpc/intelligence_export_snapshot_v1', { service: true, body: { p_scope: scope } }),
   }
 }

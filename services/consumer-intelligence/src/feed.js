@@ -7,7 +7,7 @@ import { assertSchema } from './schema.js'
 import { fail } from './errors.js'
 import { readProjections } from './projections.js'
 import { features, eligible, publicItem, recentOrder, rankingSignature, iso } from './model.js'
-import { newInstance, checkInstance, latestPage } from './instances.js'
+import { groupByDayVenue, newInstance, checkInstance, latestPage } from './instances.js'
 import { bindSession, reconcileSession } from './identity.js'
 
 // Never update the delivered manifest: delayed impressions still refer to its original ranks.
@@ -70,8 +70,11 @@ export async function getFeed(pool, config, query, analytics, owner, now = Date.
       if (query.cursor) fail(410, 'FEED_INSTANCE_EXPIRED')
       let snapshot = null, items = [], emptyReason = null
       let dataAsOf = query.mode === 'latest' ? catalog.source_as_of : iso(Math.min(Date.parse(catalog.source_as_of), Date.parse(consumer.source_as_of)))
-      if (query.mode === 'latest') items = candidates.filter(c => eligible(c, now, config)).sort(recentOrder).map((r, i) => publicItem(r, i + 1))
-      else if (count >= config.requiredTapCount) {
+      if (query.mode === 'latest') {
+        const recent = candidates.filter(c => eligible(c, now, config)).sort(recentOrder)
+        const ordered = query.group_by === 'day_venue' ? groupByDayVenue(recent, city.timezone) : recent
+        items = ordered.map((row, i) => publicItem(row, i + 1))
+      } else if (count >= config.requiredTapCount) {
         const result = await client.query(`SELECT payload FROM ci.feed_snapshots WHERE user_key=$1 AND city_code=$2 AND model_version=$3
           ORDER BY (signature=$4) DESC,generated_at DESC,snapshot_id LIMIT 1`, [owner, query.city_code, version, signature])
         snapshot = result.rows[0]?.payload ?? null
@@ -93,7 +96,7 @@ export async function getFeed(pool, config, query, analytics, owner, now = Date.
       }
       const home = consumer?.consumer_profiles.find(p => p.user_key === owner)
       instance = newInstance(query, analytics, owner, home ? { ...home, source_as_of: consumer.source_as_of } : null, items,
-        { ranking_version: query.mode === 'latest' ? 'latest-v1' : snapshot?.model_version ?? version,
+        { ranking_version: query.mode === 'latest' ? (query.group_by ? 'latest-day-venue-v1' : 'latest-v1') : snapshot?.model_version ?? version,
           ...(bundle && { evidence:Object.fromEntries(items.slice(0,query.limit ?? 20).map(i => [i.item_id,snapshot.evidence[i.item_id]])) }),
           snapshot_id: snapshot?.snapshot_id ?? null, model_version: snapshot?.model_version ?? null,
           snapshot_generated_at: snapshot?.generated_at ?? null, snapshot_signature: snapshot?.signature ?? null,

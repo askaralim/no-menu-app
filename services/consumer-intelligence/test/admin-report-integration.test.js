@@ -18,7 +18,7 @@ test('real SQL: event scope, ordered exposure, same-beer TAP, global visits and 
     await migrate(pool)
     const now=Date.now(),at=ms=>new Date(now+ms).toISOString(),install=randomUUID(),session=randomUUID(),tenant=randomUUID(),product=randomUUID(),instance=randomUUID(),item='card'
     const consumer={venue_experiences:[1,2].map(i=>({id:randomUUID(),user_key:'secret-user',tenant_id:tenant,product_id:product,source_drink_id:randomUUID(),created_at:at(-2000+i),first_drank_at:at(-2000+i)}))}
-    for(const [scope,payload] of [['catalog',{active_cycles:[{tenant_id:tenant,tenant_name:'Test bar'}]}],['consumer',consumer]])await pool.query('INSERT INTO ci.projections(scope,generation,source_as_of,digest,payload) VALUES($1,$2,$3,$4,$5)',[scope,randomUUID(),at(-1000),'digest',payload])
+    for(const [scope,payload] of [['catalog',{active_cycles:[{tenant_id:tenant,tenant_name:'Test bar',tenant_slug:'test-bar'}]}],['consumer',consumer]])await pool.query('INSERT INTO ci.projections(scope,generation,source_as_of,digest,payload) VALUES($1,$2,$3,$4,$5)',[scope,randomUUID(),at(-1000),'digest',payload])
     async function event(name,offset,application='taplist'){
       await pool.query(`INSERT INTO ci.events(event_id,installation_id,session_id,occurred_at,received_at,raw,enrichment,identity_state,resolved_user_key) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,[randomUUID(),install,session,at(offset),at(offset+1000),{event_name:name,feed:{feed_instance_id:instance,item_id:item}}, {client:{application},mode:'for_you',surface:'home',ranking_version:'test',tenant_id:tenant,product_id:product},'resolved','secret-user'])
     }
@@ -101,9 +101,55 @@ test('real SQL: event scope, ordered exposure, same-beer TAP, global visits and 
     assert.equal(enriched.visits.behaviors[0].action,'tap_succeeded')
     assert.equal(enriched.visits.behaviors[0].events,1)
     assert.ok(!JSON.stringify(enriched.visits).includes(actionInstall))
+    // Entry attribution uses only the recorded tenant, with catalog slug enrichment.
+    const uncatalogued=randomUUID()
+    for (const tenantId of [tenant,tenant,uncatalogued,null]) {
+      batch.events=[{event_id:randomUUID(),event_name:'consumer_entry',schema_version:1,
+        environment:'release',action:'code_resolved',source:'qr',placement:'venue',
+        ...(tenantId ? {tenant_id:tenantId} : {}),session_id:actionSession,
+        session_started_at:'2026-11-18T03:00:00Z',occurred_at:'2026-11-18T03:00:00Z'}]
+      assert.equal((await ingestBatch(pool,batch,clock)).accepted.length,1)
+    }
+    const entries=(await adminReport(pool,reportScope(new URLSearchParams('days=1'),clock))).visits.entries
+    assert.equal(entries.find(x=>x.tenant_id===tenant).tenant_slug,'test-bar')
+    assert.equal(entries.find(x=>x.tenant_id===tenant).events,2)
+    assert.equal(entries.find(x=>x.tenant_id===uncatalogued).tenant_slug,null)
+    assert.equal(entries.find(x=>x.action==='code_resolved'&&!x.tenant_id).tenant_slug,null)
+    assert.equal(entries.find(x=>x.action==='consumer_open').events,1)
     const noHistory=await adminReport(pool,reportScope(new URLSearchParams('days=1'),Date.parse('2026-11-01T04:00:00Z')))
     assert.deepEqual(noHistory.visits.daily,[])
     const empty=await adminReport(pool,reportScope(new URLSearchParams('application=unknown'),now))
     assert.equal(empty.summary.events,0);assert.equal(empty.summary.delay_p95,null);assert.equal(empty.feed.length,0)
+    // The same isolated DB verifies the additive public QR resolver contract.
+    await pool.query(`CREATE TABLE public.tenants(id uuid PRIMARY KEY,slug text,status text,is_public_visible boolean);
+      CREATE TABLE public.tenant_qr_links(tenant_id uuid,tenant_slug text,qr_code text,placement text,version int,enabled boolean);
+      DO $$ BEGIN
+        IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon; END IF;
+        IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated; END IF;
+      END $$`)
+    await pool.query("INSERT INTO public.tenants VALUES($1,'test-bar','active',true)",[tenant])
+    await pool.query("INSERT INTO public.tenant_qr_links VALUES($1,'test-bar','ABCDEFG2','venue',1,true)",[tenant])
+    const migration=await readFile(new URL('../../../supabase/migrations/20261126000601_resolve_public_qr_link_tenant_id.sql',import.meta.url),'utf8')
+    await pool.query(migration);await pool.query(migration)
+    const resolve=async code=>(await pool.query('SELECT public.resolve_public_qr_link($1) AS result',[code])).rows[0].result
+    const valid=await resolve(' abcdefg2 ')
+    assert.deepEqual(valid,{ok:true,tenant_id:tenant,tenant_slug:'test-bar',qr_code:'ABCDEFG2',placement:'venue',version:1})
+    assert.deepEqual(await resolve('bad'),{ok:false,code:'bad_request'})
+    assert.deepEqual(await resolve('ABCDEFG3'),{ok:false,code:'not_found'})
+    for (const [table,column,value,restore] of [
+      ['tenants','is_public_visible',false,true],['tenants','status','inactive','active'],
+      ['tenant_qr_links','enabled',false,true],['tenant_qr_links','placement','table','venue'],
+      ['tenant_qr_links','tenant_slug','wrong-slug','test-bar'],
+    ]) {
+      await pool.query(`UPDATE public.${table} SET ${column}=$1`,[value])
+      assert.deepEqual(await resolve('ABCDEFG2'),{ok:false,code:'not_found'})
+      await pool.query(`UPDATE public.${table} SET ${column}=$1`,[restore])
+    }
+    const anonymous=await pool.connect()
+    try {
+      await anonymous.query('SET ROLE anon')
+      assert.equal((await anonymous.query("SELECT public.resolve_public_qr_link('ABCDEFG2') AS result")).rows[0].result.tenant_id,tenant)
+      await assert.rejects(anonymous.query('SELECT * FROM public.tenant_qr_links'),e=>e.code==='42501')
+    } finally {await anonymous.query('RESET ROLE');anonymous.release()}
   }finally{await pool.end()}
 })

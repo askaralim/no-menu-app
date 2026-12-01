@@ -28,6 +28,9 @@
     },
     "cursor": {
       "$ref": "../common/primitives.schema.json#/$defs/cursor"
+    },
+    "group_by": {
+      "const": "day_venue"
     }
   },
   "required": [
@@ -59,5 +62,17 @@
         }
       }
     }
-  ]
+  ],
+  "dependentSchemas": {
+    "group_by": {
+      "properties": {
+        "mode": {
+          "const": "latest"
+        },
+        "surface": {
+          "const": "feed_page"
+        }
+      }
+    }
+  }
 }

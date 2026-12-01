@@ -92,6 +92,13 @@
             "description": "for_you maximum 20."
           },
           {
+            "name": "group_by",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "const": "day_venue" },
+            "description": "Only for latest on feed_page. Group by city-local day and tenant before pagination. Repeat on subsequent pages."
+          },
+          {
             "name": "cursor",
             "in": "query",
             "required": false,
