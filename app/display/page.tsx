@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { supabase } from '@/lib/supabaseClient'
+import { breweryReadRpc, supabase } from '@/lib/supabaseClient'
 import type { CategoryWithDrinks, Drink, Settings } from '@/lib/types'
 import CategorySection from '@/components/menu/CategorySection'
 
@@ -90,7 +90,7 @@ function DisplayPageContent() {
     const rawSlug = slug?.trim() ? slug.trim() : null
     if (!quiet) setLoading(true)
     try {
-      const { data, error } = await supabase.rpc('get_public_display_payload', {
+      const { data, error } = await supabase.rpc(breweryReadRpc('get_public_display_payload'), {
         p_slug: rawSlug,
       })
       if (error) throw error

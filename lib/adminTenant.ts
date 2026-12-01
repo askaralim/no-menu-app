@@ -35,3 +35,15 @@ export async function resolvePosAdminTenantId(
 
   return null
 }
+
+/** Reuse the tenant-authorized product links for the two merchant catalog lists. */
+export async function merchantBreweryNames(supabase: SupabaseClient, tenantId: string): Promise<Map<string, string>> {
+  const { data, error } = await supabase.rpc('get_owner_taplist_payload_canonical', { p_tenant_id: tenantId })
+  if (error) throw error
+  if (!data?.ok) throw new Error('读取门店酒厂名称失败')
+  const names = new Map<string, string>()
+  for (const drink of data.drinks) {
+    if (drink.company_canonical_name) names.set(drink.id, drink.company_canonical_name)
+  }
+  return names
+}

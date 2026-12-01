@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { supabase } from '@/lib/supabaseClient'
+import { breweryReadRpc, canonicalBreweries, supabase } from '@/lib/supabaseClient'
+import { merchantBreweryNames } from '@/lib/adminTenant'
 import { withOssImageStyle } from '@/lib/ossImageUrl'
 import { assertImageFile, uploadTaplistDrinkImage } from '@/lib/taplistStorage'
 import type { Category, Drink } from '@/lib/types'
@@ -191,7 +192,20 @@ export function TaplistDrinkCreateForm({ tenantId, categories, drinks, onDrinkRe
       console.error(error)
       return
     }
-    setCatalog((data ?? []) as LocalDrinkHit[])
+    const rows = (data ?? []) as LocalDrinkHit[]
+    if (canonicalBreweries) {
+      try {
+        const names = await merchantBreweryNames(supabase, tenantId)
+        setCatalog(rows.map(row => {
+          const name = names.get(row.id)
+          return name ? { ...row, brand_name: name, company_canonical_name: name } : row
+        }))
+        return
+      } catch (error) {
+        console.error(error)
+      }
+    }
+    setCatalog(rows)
   }, [tenantId])
 
   useEffect(() => {
@@ -226,7 +240,7 @@ export function TaplistDrinkCreateForm({ tenantId, categories, drinks, onDrinkRe
         setSearching(true)
         setSearchError(null)
         try {
-          const { data, error } = await supabase.rpc('search_drink_products', { p_query: nameQuery })
+          const { data, error } = await supabase.rpc(breweryReadRpc('search_drink_products'), { p_query: nameQuery })
           if (error) throw error
           const payload = (data ?? {}) as { ok?: boolean; results?: DrinkProductSearchRow[] }
           setPoolResults(payload.results ?? [])
@@ -298,7 +312,7 @@ export function TaplistDrinkCreateForm({ tenantId, categories, drinks, onDrinkRe
       if (data) {
         setForm((prev) => {
           if (prev.product_id !== row.id) return prev
-          const next = applyProductToForm(prev, data as DrinkProductDetail)
+          const next = applyProductToForm(prev, { ...data, brewery: row.company_canonical_name || data.brewery } as DrinkProductDetail)
           return pendingFile ? { ...next, image_url: prev.image_url } : next
         })
       }

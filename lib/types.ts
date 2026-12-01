@@ -22,6 +22,7 @@ export interface Drink {
   id: string
   category_id: string
   brand_name?: string | null
+  company_canonical_name?: string | null
   /** English brewery name. Display falls back to brand_name when empty. */
   brand_name_en?: string | null
   name: string
@@ -256,6 +257,7 @@ export interface AdminDrinkProductRow {
   brewery_verification_status: string | null
   created_at: string
   updated_at: string
+  company_canonical_name?: string | null
   company_display_name: string | null
   company_normalized_key: string | null
   linked_drink_count: number

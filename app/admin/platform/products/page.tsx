@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { supabase } from '@/lib/supabaseClient'
+import { breweryReadRpc, supabase } from '@/lib/supabaseClient'
 import {
   isPromotableProductImageSource,
   promoteProductImage,
@@ -169,7 +169,7 @@ export default function PlatformProductsPage() {
     const activeFilters = filtersRef.current
     setListRefreshing(true)
     try {
-      const { data, error: rpcError } = await supabase.rpc('admin_list_drink_products', {
+      const { data, error: rpcError } = await supabase.rpc(breweryReadRpc('admin_list_drink_products'), {
         p_query: activeFilters.query.trim() || null,
         p_review_status: activeFilters.review_status || null,
         p_status: activeFilters.status,
@@ -787,8 +787,8 @@ export default function PlatformProductsPage() {
                         ) : null}
                       </td>
                       <td style={tdStyle}>
-                        <div>{product.brand_name ?? '—'}</div>
-                        {product.brewery && product.brewery !== product.brand_name ? (
+                        <div>{product.company_canonical_name || product.brand_name || '—'}</div>
+                        {!product.company_canonical_name && product.brewery && product.brewery !== product.brand_name ? (
                           <div style={{ color: '#6b7280', fontSize: '0.8rem', marginTop: 2 }}>{product.brewery}</div>
                         ) : null}
                         {(product.collab_breweries ?? []).length > 0 ? (

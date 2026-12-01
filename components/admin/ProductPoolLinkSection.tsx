@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { supabase } from '@/lib/supabaseClient'
+import { breweryReadRpc, supabase } from '@/lib/supabaseClient'
 import {
   isPromotableProductImageSource,
   promoteProductImage,
@@ -10,6 +10,7 @@ import {
 import type { Drink } from '@/lib/types'
 
 export type DrinkProductSearchRow = {
+  company_canonical_name?: string | null
   id: string
   name: string
   name_en: string | null
@@ -173,7 +174,7 @@ export function ProductPoolLinkSection({
         setSearching(true)
         setSearchError(null)
         try {
-          const { data, error } = await supabase.rpc('search_drink_products', { p_query: q })
+          const { data, error } = await supabase.rpc(breweryReadRpc('search_drink_products'), { p_query: q })
           if (error) throw error
           const payload = (data ?? {}) as { ok?: boolean; results?: DrinkProductSearchRow[] }
           setSearchResults(payload.results ?? [])
@@ -352,7 +353,7 @@ export function ProductPoolLinkSection({
     if (!linkedProduct) return null
     return {
       name: linkedProduct.name,
-      brewery: linkedProduct.brewery ?? linkedProduct.brand_name,
+      brewery: drink.company_canonical_name || linkedProduct.brewery || linkedProduct.brand_name,
       style: linkedProduct.beer_style,
       abv: linkedProduct.abv,
       ibu: linkedProduct.ibu,
@@ -360,7 +361,7 @@ export function ProductPoolLinkSection({
       description: linkedProduct.tasting_note ?? linkedProduct.description,
       image: linkedProduct.image_url,
     }
-  }, [linkedProduct])
+  }, [linkedProduct, drink.company_canonical_name])
 
   return (
     <section className="taplist-drink-panel-section">

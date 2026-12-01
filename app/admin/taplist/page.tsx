@@ -2,7 +2,8 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { supabase } from '@/lib/supabaseClient'
+import { canonicalBreweries, supabase } from '@/lib/supabaseClient'
+import { merchantBreweryNames } from '@/lib/adminTenant'
 import {
   DEFAULT_OPENING_HOUR_PICKER,
   OPENING_HOUR_HOURS,
@@ -335,7 +336,20 @@ function TaplistAdminPageInner() {
       console.error(error)
       return
     }
-    setDrinks((data ?? []) as Drink[])
+    const rows = (data ?? []) as Drink[]
+    if (canonicalBreweries) {
+      try {
+        const names = await merchantBreweryNames(supabase, tid)
+        setDrinks(rows.map(row => {
+          const name = names.get(row.id)
+          return name ? { ...row, brand_name: name, company_canonical_name: name } : row
+        }))
+        return
+      } catch (error) {
+        console.error(error)
+      }
+    }
+    setDrinks(rows)
   }, [])
 
   useEffect(() => {
@@ -985,7 +999,7 @@ function DrinkTaplistPanel({
       if (prof) {
         const p = prof as DrinkBeerProfile
         setBeer({
-          brewery: p.brewery ?? '',
+          brewery: drink.company_canonical_name || p.brewery || '',
           beer_style: p.beer_style ?? '',
           abv: p.abv ?? '',
           ibu: p.ibu ?? '',
@@ -993,13 +1007,13 @@ function DrinkTaplistPanel({
           description: p.description ?? '',
         })
       } else {
-        setBeer({ brewery: '', beer_style: '', abv: '', ibu: '', country: '', description: '' })
+        setBeer({ brewery: drink.company_canonical_name || '', beer_style: '', abv: '', ibu: '', country: '', description: '' })
       }
       await fetchServings()
     } finally {
       setInitialLoading(false)
     }
-  }, [drink.id, fetchServings])
+  }, [drink.id, drink.company_canonical_name, fetchServings])
 
   useEffect(() => {
     if (expanded) void loadPanel()

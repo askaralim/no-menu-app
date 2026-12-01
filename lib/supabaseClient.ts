@@ -34,3 +34,9 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   },
 })
 
+
+export const canonicalBreweries = process.env.NEXT_PUBLIC_CANONICAL_BREWERIES === '1'
+
+export function breweryReadRpc(name: string) {
+  return canonicalBreweries ? `${name}_canonical` : name
+}
