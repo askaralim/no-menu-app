@@ -1,7 +1,7 @@
 import FontAwesome from '@expo/vector-icons/FontAwesome'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { type Href, useRouter } from 'expo-router'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Pressable,
@@ -13,12 +13,14 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { BackButton } from '@/components/taplist/BackButton'
 import { CachedImage } from '@/components/taplist/CachedImage'
+import { CityPickerTrigger } from '@/components/taplist/CityPickerTrigger'
 import { CityPickerModal } from '@/components/taplist/CityPickerModal'
 import { palette, spacing, typography } from '@/constants/design'
+import { recordSearchCompleted, recordSearchResultOpened } from '@/lib/intelligenceAnalytics'
 import { listMiniBreweries } from '@/lib/api/taplist'
 import { useTaplistCity } from '@/lib/taplistCity'
 import type { MiniBreweryListRow } from '@/lib/types'
@@ -33,6 +35,7 @@ export default function BreweriesScreen() {
   const { selectedCity, cities, canSelectCity, selectCity } = useTaplistCity()
   const [cityPickerVisible, setCityPickerVisible] = useState(false)
   const [filter, setFilter] = useState('')
+  const trackedFilter = useRef<string | null>(null)
   const breweriesQuery = useInfiniteQuery({
     queryKey: ['taplist', 'mini-breweries', selectedCity.city],
     initialPageParam: 0,
@@ -61,6 +64,21 @@ export default function BreweriesScreen() {
     void breweriesQuery.fetchNextPage()
   }, [breweries.length, breweriesQuery, normalizedFilter])
 
+  useEffect(() => {
+    if (!normalizedFilter) {
+      trackedFilter.current = null
+      return
+    }
+    if (!breweriesQuery.isSuccess || breweriesQuery.isFetching || breweriesQuery.hasNextPage) return
+    const key = JSON.stringify([selectedCity.city, normalizedFilter])
+    if (trackedFilter.current === key) return
+    const timer = setTimeout(() => {
+      trackedFilter.current = key
+      recordSearchCompleted({ city: selectedCity.city }, 'brewery', visibleBreweries.length, 'brewery')
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [breweriesQuery.hasNextPage, breweriesQuery.isFetching, breweriesQuery.isSuccess, normalizedFilter, selectedCity.city, visibleBreweries.length])
+
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent
     if (
@@ -73,9 +91,9 @@ export default function BreweriesScreen() {
   }
 
   return (
-    <View style={styles.screen}>
-      <BackButton />
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       <CityPickerModal
+        firstPartyOnly
         visible={cityPickerVisible}
         cities={cities}
         selectedCity={selectedCity}
@@ -90,48 +108,45 @@ export default function BreweriesScreen() {
         style={styles.screen}
         contentContainerStyle={[
           styles.content,
-          { paddingTop: insets.top + 74, paddingBottom: insets.bottom + spacing.xxl },
+          { paddingTop: spacing.sm, paddingBottom: insets.bottom + spacing.xxl },
         ]}
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
-        onScroll={handleScroll}>
+        onScroll={handleScroll}
+        contentInsetAdjustmentBehavior="never"
+        automaticallyAdjustContentInsets={false}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
-          <Text style={styles.title}>{tr(language, '酒厂', 'Breweries')}</Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={canSelectCity ? tr(language, `当前城市${selectedCity.label}，选择城市`, `Current city: ${localized(selectedCity.label, selectedCity.label_en)}. Select city`) : tr(language, `当前城市${selectedCity.label}`, `Current city: ${localized(selectedCity.label, selectedCity.label_en)}`)}
-            disabled={!canSelectCity}
-            onPress={() => setCityPickerVisible(true)}
-            style={({ pressed }) => [styles.cityButton, pressed && styles.pressed]}>
-            <Text style={styles.cityLabel}>{localized(selectedCity.label, selectedCity.label_en)}</Text>
-            {canSelectCity ? <FontAwesome name="angle-down" size={12} color={palette.gold} /> : null}
-          </Pressable>
-        </View>
-
-        <View style={styles.searchFrame}>
-          <FontAwesome name="search" size={15} color={palette.faint} />
-          <TextInput
-            accessibilityLabel={tr(language, '搜索本城酒厂', 'Search breweries in this city')}
-            placeholder={tr(language, '搜索酒厂', 'Search breweries')}
-            placeholderTextColor={palette.faint}
-            value={filter}
-            onChangeText={setFilter}
-            autoCorrect={false}
-            autoCapitalize="none"
-            selectionColor={palette.amber}
-            returnKeyType="search"
-            style={styles.searchInput}
-          />
-          {filter.length > 0 ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={tr(language, '清空酒厂搜索', 'Clear brewery search')}
-              hitSlop={10}
-              onPress={() => setFilter('')}
-              style={({ pressed }) => pressed && styles.pressed}>
-              <FontAwesome name="times-circle" size={17} color={palette.faint} />
-            </Pressable>
-          ) : null}
+          <BackButton inline />
+          <View style={styles.headerCity}>
+            <CityPickerTrigger label={localized(selectedCity.label, selectedCity.label_en)} onPress={canSelectCity ? () => setCityPickerVisible(true) : undefined} />
+          </View>
+          <View style={styles.searchFrame}>
+            <FontAwesome name="search" size={17} color={palette.faint} />
+            <TextInput
+              accessibilityLabel={tr(language, '搜索本城酒厂', 'Search breweries in this city')}
+              placeholder={tr(language, '搜索酒厂', 'Search breweries')}
+              placeholderTextColor={palette.faint}
+              value={filter}
+              onChangeText={setFilter}
+              autoCorrect={false}
+              autoCapitalize="none"
+              selectionColor={palette.amber}
+              returnKeyType="search"
+              style={styles.searchInput}
+            />
+            {filter.length > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={tr(language, '清空酒厂搜索', 'Clear brewery search')}
+                hitSlop={10}
+                onPress={() => setFilter('')}
+                style={({ pressed }) => pressed && styles.pressed}>
+                <FontAwesome name="times-circle" size={18} color={palette.faint} />
+              </Pressable>
+            ) : null}
+          </View>
         </View>
 
         {!configured ? (
@@ -156,11 +171,15 @@ export default function BreweriesScreen() {
           <EmptyState body={tr(language, `没有找到与“${filter.trim()}”匹配的酒厂。`, `No brewery matches “${filter.trim()}”.`)} />
         ) : (
           <View style={styles.list}>
-            {visibleBreweries.map((brewery) => (
+            {visibleBreweries.map((brewery, index) => (
               <BreweryRow
                 key={brewery.brewery_ref?.id || brewery.brewery}
                 brewery={brewery}
-                onPress={() => router.push(`/brewery/${encodeURIComponent(brewery.brewery_ref?.id || brewery.brewery)}` as Href)}
+                onPress={() => {
+                  if (normalizedFilter) recordSearchResultOpened('brewery', index + 1, { city: selectedCity.city },
+                    { company_id: brewery.brewery_ref?.id }, 'brewery_directory')
+                  router.push(`/brewery/${encodeURIComponent(brewery.brewery_ref?.id || brewery.brewery)}` as Href)
+                }}
               />
             ))}
             {breweriesQuery.isFetchingNextPage ? <Loading label={tr(language, '正在加载更多...', 'Loading more...')} compact /> : null}
@@ -170,7 +189,7 @@ export default function BreweriesScreen() {
           </View>
         )}
       </ScrollView>
-    </View>
+    </SafeAreaView>
   )
 }
 
@@ -192,7 +211,7 @@ function BreweryRow({
   return (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel={tr(language, `查看${displayName}酒厂，本城在售${brewery.product_count}款`, `View ${displayName}, ${brewery.product_count} beers available`)}
+      accessibilityLabel={tr(language, `查看${displayName}酒厂，当前城市在售${brewery.product_count}款`, `View ${displayName}, ${brewery.product_count} beers available`)}
       accessibilityHint={tr(language, '打开酒厂在售酒款页', 'Open brewery beer list')}
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
@@ -212,7 +231,7 @@ function BreweryRow({
         {showEnglishName ? (
           <Text style={styles.rowEnglish} numberOfLines={1}>{brewery.name_en}</Text>
         ) : null}
-        <Text style={styles.rowCount}>{tr(language, `本城在售 ${brewery.product_count} 款`, `${brewery.product_count} available in this city`)}</Text>
+        <Text style={styles.rowCount}>{tr(language, `当前城市在售 ${brewery.product_count} 款`, `${brewery.product_count} available in this city`)}</Text>
       </View>
       <FontAwesome name="angle-right" size={17} color={palette.faint} />
     </Pressable>
@@ -254,32 +273,28 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     paddingHorizontal: spacing.lg,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-    paddingBottom: spacing.md,
-  },
-  title: { ...typography.headline, color: palette.text, fontSize: 27, lineHeight: 35, fontWeight: '600' },
-  cityButton: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 8, paddingLeft: 12 },
-  cityLabel: { ...typography.caption, color: palette.gold },
+  header: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xl },
+  headerCity: { maxWidth: '30%', flexShrink: 1 },
   searchFrame: {
-    minHeight: 44,
+    flex: 1,
+    minWidth: 0,
+    height: 48,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    borderRadius: 10,
-    backgroundColor: palette.panelElevated,
-    paddingHorizontal: spacing.md,
-    marginBottom: spacing.md,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: palette.hairline,
+    backgroundColor: palette.panel,
+    paddingHorizontal: spacing.sm,
   },
   searchInput: {
-    ...typography.caption,
+    ...typography.body,
     flex: 1,
     minWidth: 0,
+    height: '100%',
     color: palette.text,
-    paddingVertical: spacing.sm,
+    paddingHorizontal: 0,
   },
   list: { borderTopWidth: 1, borderTopColor: palette.hairline },
   row: {

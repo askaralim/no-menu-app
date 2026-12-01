@@ -1,7 +1,7 @@
 import FontAwesome from '@expo/vector-icons/FontAwesome'
 import { forwardRef, useImperativeHandle, useRef } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import ViewShot from 'react-native-view-shot'
+import ViewShot, { type ViewShotRef } from 'react-native-view-shot'
 
 import { BeerArtwork } from '@/components/taplist/BeerArtwork'
 import { palette, spacing, typography } from '@/constants/design'
@@ -22,7 +22,7 @@ type ShareableBeerImageProps = {
 
 export const ShareableBeerImage = forwardRef<ShareableBeerImageHandle, ShareableBeerImageProps>(
   function ShareableBeerImage({ tenant, drink, litAt }, ref) {
-    const shotRef = useRef<ViewShot>(null)
+    const shotRef = useRef<ViewShotRef>(null)
     const { language, localized } = useLanguage()
     const title = localized(tenant.display_name || tenant.name, tenant.display_name_en)
     const addressLine = [localized(tenant.district, tenant.district_en), localized(tenant.address, tenant.address_en)].filter(Boolean).join(' · ')

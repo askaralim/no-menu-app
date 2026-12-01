@@ -47,7 +47,6 @@ export type AnalyticsEventName =
   | 'bar_opened'
   | 'beer_opened'
   | 'event_opened'
-  | 'search_completed'
   | 'taplist_image_save_succeeded'
   | 'taplist_image_save_failed'
   | 'beer_image_save_succeeded'

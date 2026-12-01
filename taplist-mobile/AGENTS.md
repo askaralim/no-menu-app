@@ -13,10 +13,12 @@ Sibling WeChat mini program: [`no-menu-miniprogram`](/Users/askar/Documents/code
 
 ## Release status
 
-**App Store `1.3.2` (build 48) is approved / live** (confirmed 2026-09-03) — user-triggered iOS nearby sorting, event discovery improvements, corrected monthly TAP activity, share-flow stability fixes, and a simplified three-tab navigation with About under Mine.
+**App Store `1.3.2` (build 48) was previously live** (confirmed 2026-09-03) — user-triggered iOS nearby sorting, event discovery improvements, corrected monthly TAP activity, share-flow stability fixes, and a simplified three-tab navigation with About under Mine.
 Prefer production RPC / Edge Function hotfixes when no new binary is needed. Ship a new build only for user-visible changes or Apple-requested fixes.
 
-Canonical ASC: [`docs/APP_STORE_CONNECT_1.3.2.md`](./docs/APP_STORE_CONNECT_1.3.2.md).
+App Store `1.4.0` passed TestFlight testing and was approved and released on the App Store on 2026-11-30, as confirmed by the product owner.
+
+ASC records: [`1.4.0` live](./docs/APP_STORE_CONNECT_1.4.0.md) and [`1.3.2` previous release](./docs/APP_STORE_CONNECT_1.3.2.md).
 Push deploy / kill-switches: [`../supabase/NEW_TAP_PUSH_DEPLOYMENT.md`](../supabase/NEW_TAP_PUSH_DEPLOYMENT.md).
 
 ## Commands

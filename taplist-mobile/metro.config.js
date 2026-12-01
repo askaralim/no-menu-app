@@ -7,6 +7,9 @@ const routes = new Map([
   ['/api/consumer/v1/cities', ['GET']],
   ['/api/consumer/v1/profile', ['GET', 'PATCH']],
   ['/api/feed/v1/new-beers', ['GET']],
+  ['/api/search/v1/cities', ['GET']],
+  ['/api/search/v1/discovery', ['GET']],
+  ['/api/search/v1/query', ['POST']],
   ['/api/analytics/v1/identity-operations', ['POST']],
   ['/api/analytics/v1/events/batch', ['POST']],
 ])

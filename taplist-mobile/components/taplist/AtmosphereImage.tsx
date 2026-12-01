@@ -119,7 +119,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
   },
   grain: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     opacity: 0.12,
     backgroundColor: 'rgba(245,241,232,0.03)',
     borderWidth: 1,

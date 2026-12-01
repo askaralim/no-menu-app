@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { useIsFocused } from '@react-navigation/native'
+import { useIsFocused } from 'expo-router'
 import { randomUUID } from 'expo-crypto'
 
 import { fetchBeerFeed, type FeedMode, type FeedResult, type FeedSurface } from '@/lib/api/beerFeed'

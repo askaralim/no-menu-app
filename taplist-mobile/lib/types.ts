@@ -615,6 +615,7 @@ export type MyDrinkInsightRow = {
   brewery: string | null
   brewery_en?: string | null
   beer_style: string | null
+  style_key?: string | null
   beer_style_en?: string | null
   image_url: string | null
   recorded_at: string

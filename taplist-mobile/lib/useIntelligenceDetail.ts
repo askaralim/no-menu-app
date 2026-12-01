@@ -1,4 +1,4 @@
-import { useIsFocused } from '@react-navigation/native'
+import { useIsFocused } from 'expo-router'
 import { useEffect, useRef } from 'react'
 import { recordDetailOpened, useIntelligenceContext } from '@/lib/intelligenceAnalytics'
 

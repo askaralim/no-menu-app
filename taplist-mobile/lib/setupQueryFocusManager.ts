@@ -1,5 +1,5 @@
 import { focusManager } from '@tanstack/react-query'
-import { AppState, type AppStateStatus } from 'react-native'
+import { AppState } from 'react-native'
 
 import { resetTaplistSupabaseCache } from '@/lib/supabase'
 
@@ -14,7 +14,7 @@ export function setupTaplistQueryFocusManager(): void {
   installed = true
 
   focusManager.setEventListener((onFocus) => {
-    const onChange = (status: AppStateStatus) => {
+    const onChange = (status: typeof AppState.currentState) => {
       const active = status === 'active'
       if (active) {
         resetTaplistSupabaseCache()

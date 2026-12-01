@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { AtmosphereImage } from '@/components/taplist/AtmosphereImage'
 import { BrewingBadgeFromType } from '@/components/taplist/BrewingBadge'
+import { CityPickerTrigger } from '@/components/taplist/CityPickerTrigger'
 import { HOME_EVENT_BANNER_HEIGHT, HomeEventBanner } from '@/components/taplist/HomeEventBanner'
 import { NewTapRailCard } from '@/components/taplist/NewTapRailCard'
 import { HomeBeerFeed } from '@/components/taplist/HomeBeerFeed'
@@ -329,20 +330,7 @@ export default function TonightScreen() {
           <Image source={require('../../assets/brand/no-menu-v3/no-menu-primary-stacked.png')} style={styles.logo} resizeMode="contain" accessible accessibilityLabel="No Menu" />
         </View>
         <View style={styles.cityActivityRow}>
-          {canSelectCity ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={tr(language, '选择城市', 'Select city')}
-              onPress={() => setCityPickerVisible(true)}
-              style={({ pressed }) => [styles.cityButton, pressed && styles.cityButtonPressed]}>
-              <Text style={styles.city} numberOfLines={1}>{localized(selectedCity.label, selectedCity.label_en)}</Text>
-              <FontAwesome name="angle-down" size={16} color={palette.tungsten} style={styles.cityChevron} />
-            </Pressable>
-          ) : (
-            <View style={styles.cityButton}>
-              <Text style={styles.city}>{localized(selectedCity.label, selectedCity.label_en)}</Text>
-            </View>
-          )}
+          <CityPickerTrigger label={localized(selectedCity.label, selectedCity.label_en)} onPress={canSelectCity ? () => setCityPickerVisible(true) : undefined} />
           {discoveryEvents.length > 0 ? (
             <Link href="/events" asChild>
               <Pressable
@@ -643,7 +631,7 @@ function TonightEventsSection({
 }: {
   events: HomeDiscoveryEvent[]
 }) {
-  const scrollRef = useRef<ScrollView>(null)
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null)
   const [pageWidth, setPageWidth] = useState(0)
   const [currentPage, setCurrentPage] = useState(0)
   const eventIds = events.map((event) => event.id).join(':')
@@ -885,29 +873,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.md,
-  },
-  city: {
-    ...typography.title,
-    color: palette.tungsten,
-    fontSize: 15,
-    lineHeight: 20,
-    flexShrink: 1,
-    includeFontPadding: false,
-  },
-  cityButton: {
-    alignSelf: 'flex-start',
-    flexShrink: 1,
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: 0,
-    borderRadius: 8,
-  },
-  cityChevron: {
-    lineHeight: 20,
-    includeFontPadding: false,
   },
   cityButtonPressed: {
     opacity: 0.72,

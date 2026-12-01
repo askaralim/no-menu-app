@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>No Menu App Store 截图生成器</title>
-  <script src="../node_modules/html2canvas/dist/html2canvas.min.js"></script>
+  <script src="app-store-screenshots-1.4.0.js"></script>
   <style>
     :root {
       --canvas-width: 1320px;
@@ -136,187 +136,10 @@
       color: var(--gold);
     }
 
-    .preview-frame {
-      width: calc(var(--canvas-width) * var(--preview-scale));
-      height: calc(var(--canvas-height) * var(--preview-scale));
-      min-width: 330px;
-      min-height: 717px;
-      overflow: hidden;
-      border-radius: 14px;
-      background: #000;
-      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.52);
-    }
-
-    .preview-scale {
-      width: var(--canvas-width);
-      height: var(--canvas-height);
-      transform: scale(var(--preview-scale));
-      transform-origin: top left;
-    }
-
-    .canvas {
-      width: var(--canvas-width);
-      height: var(--canvas-height);
-      position: relative;
-      overflow: hidden;
-      background:
-        radial-gradient(circle at 20% 8%, rgba(124, 86, 56, 0.36), transparent 34%),
-        radial-gradient(circle at 78% 28%, rgba(198, 168, 117, 0.16), transparent 30%),
-        linear-gradient(180deg, #151515 0%, #0d0d0d 42%, #050505 100%);
-    }
-
-    .canvas::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      opacity: 0.13;
-      background:
-        linear-gradient(90deg, rgba(245, 241, 232, 0.035) 1px, transparent 1px),
-        linear-gradient(180deg, rgba(245, 241, 232, 0.025) 1px, transparent 1px);
-      background-size: 11px 13px;
-      mix-blend-mode: screen;
-    }
-
-    .copy {
-      position: relative;
-      z-index: 2;
-      width: 1040px;
-      margin: 0 auto;
-      padding-top: 168px;
-      text-align: center;
-    }
-
-    .eyebrow {
-      margin-bottom: 24px;
-      color: var(--gold);
-      font-size: 34px;
-      line-height: 1.3;
-      font-weight: 500;
-      letter-spacing: 7px;
-    }
-
-    .title {
-      margin: 0 auto;
-      color: var(--text);
-      font-size: 86px;
-      line-height: 1.12;
-      font-weight: 500;
-      letter-spacing: 0;
-      max-width: 1000px;
-    }
-
-    .subtitle {
-      margin: 32px auto 0;
-      max-width: 920px;
-      color: var(--muted);
-      font-size: 40px;
-      line-height: 1.42;
-      font-weight: 400;
-    }
-
-    .device {
-      position: absolute;
-      z-index: 2;
-      left: 50%;
-      bottom: -140px;
-      width: 1010px;
-      height: 2064px;
-      transform: translateX(-50%);
-      border-radius: 86px;
-      padding: 26px;
-      background: linear-gradient(145deg, #353029, #090909 48%, #282018);
-      box-shadow:
-        0 36px 92px rgba(0, 0, 0, 0.72),
-        inset 0 0 0 2px rgba(245, 241, 232, 0.09);
-    }
-
-    .screen {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      border-radius: 62px;
-      background:
-        linear-gradient(180deg, rgba(13, 13, 13, 0.9), rgba(5, 5, 5, 1)),
-        #0d0d0d;
-    }
-
-    .notch {
-      position: absolute;
-      z-index: 4;
-      top: 18px;
-      left: 50%;
-      width: 310px;
-      height: 78px;
-      transform: translateX(-50%);
-      border-radius: 0 0 38px 38px;
-      background: #050505;
-    }
-
-    .upload-label {
-      position: absolute;
-      z-index: 5;
-      inset: 0;
-      display: grid;
-      place-items: center;
-      color: rgba(245, 241, 232, 0.72);
-      text-align: center;
-      font-size: 34px;
-      line-height: 1.5;
-      padding: 120px;
-      cursor: pointer;
-      background:
-        linear-gradient(180deg, rgba(13, 13, 13, 0.1), rgba(13, 13, 13, 0.42)),
-        repeating-linear-gradient(135deg, rgba(245, 241, 232, 0.04) 0 2px, transparent 2px 18px);
-    }
-
-    .upload-label strong {
-      display: block;
-      color: var(--gold);
-      font-weight: 500;
-      margin-bottom: 14px;
-    }
-
-    .file-input {
-      position: absolute;
-      inset: 0;
-      opacity: 0;
-      cursor: pointer;
-      z-index: 6;
-    }
-
-    .replace-input {
-      display: none;
-    }
-
-    .uploaded {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: none;
-    }
-
-    .screen.contain .uploaded {
-      object-fit: contain;
-      background:
-        radial-gradient(circle at 50% 18%, rgba(198, 168, 117, 0.12), transparent 34%),
-        #050505;
-      padding: 44px;
-    }
-
-    .screen.loaded .upload-label {
-      display: none;
-    }
-
-    .screen.loaded .uploaded {
-      display: block;
-    }
-
-    .screen.loaded .replace-input {
-      display: block;
-    }
-
+    .preview { display: block; width: 100%; cursor: pointer; }
+    .preview canvas { width: 100%; display: block; border-radius: 12px; }
+    .preview input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+    .preview:focus-within { outline: 2px solid var(--gold); }
     @media (max-width: 920px) {
       body {
         padding: 24px;
@@ -339,14 +162,16 @@
     <div>
       <h1>No Menu App Store 截图生成器</h1>
       <p class="intro">
-        默认导出 6.9 英寸竖屏 PNG。当前故事对应 1.3.2：按直线距离浏览附近酒吧、查看首页活动 Banner 与最近上新，再进入实时酒单和私人 TAP；点击手机区域可替换为 build 47 的最终 TestFlight 截图。
+        已载入 Taplist 1.4.0 的七张截图。点击预览可替换原图，默认导出 1206 × 2622 PNG。
       </p>
     </div>
     <div class="controls">
       <label>
         尺寸
         <select id="sizeSelect" onchange="setCanvasSize(this.value)">
-          <option value="1320x2868" selected>6.9 英寸竖屏：1320 × 2868</option>
+          <option value="1206x2622" selected>6.3 英寸竖屏：1206 × 2622</option>
+          <option value="1179x2556">6.1 英寸竖屏：1179 × 2556</option>
+          <option value="1320x2868">6.9 英寸竖屏：1320 × 2868</option>
           <option value="1290x2796">6.9 英寸竖屏：1290 × 2796</option>
           <option value="1260x2736">6.9 英寸竖屏：1260 × 2736</option>
           <option value="1242x2688">6.5 英寸竖屏：1242 × 2688</option>
@@ -356,420 +181,172 @@
     </div>
   </header>
 
-  <main class="grid">
+  <main class="grid"></main>
+  <template id="shotTemplate">
     <section class="shot">
-      <div class="shot-tools">
-        <div class="shot-heading">
-          <h2>01 附近酒吧</h2>
-          <span class="shot-status">待新截图</span>
-        </div>
-        <button onclick="downloadImage('ss1', '01_附近酒吧.png', this)">下载 PNG</button>
-      </div>
-      <div class="preview-frame">
-        <div class="preview-scale">
-          <div class="canvas" id="ss1">
-            <div class="copy">
-              <div class="eyebrow">附近酒吧</div>
-              <h3 class="title">离今晚更近一点</h3>
-              <p class="subtitle">使用当前位置，将所选城市的公开酒吧按直线距离排序</p>
-            </div>
-            <phone-frame
-              label="待上传：首页公开酒单区域，选中“附近”并显示距离"></phone-frame>
-          </div>
-        </div>
-      </div>
+      <div class="shot-tools"><h2></h2><button>下载 PNG</button></div>
+      <label class="preview"><input type="file" accept="image/png,image/jpeg,image/webp"><canvas></canvas></label>
     </section>
-
-    <section class="shot">
-      <div class="shot-tools">
-        <div class="shot-heading">
-          <h2>02 今晚活动</h2>
-          <span class="shot-status">待高清截图</span>
-        </div>
-        <button onclick="downloadImage('ss2', '02_今晚活动.png', this)">下载 PNG</button>
-      </div>
-      <div class="preview-frame">
-        <div class="preview-scale">
-          <div class="canvas" id="ss2">
-            <div class="copy">
-              <div class="eyebrow">今晚活动</div>
-              <h3 class="title">酒吧活动，打开首页就能看到</h3>
-              <p class="subtitle">左右滑动活动 Banner，查看进行中与即将开始的现场活动</p>
-            </div>
-            <phone-frame
-              label="待上传：首页活动 Banner，使用真实公开活动"></phone-frame>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="shot">
-      <div class="shot-tools">
-        <div class="shot-heading">
-          <h2>03 最近上新</h2>
-          <span class="shot-status">待最终截图</span>
-        </div>
-        <button onclick="downloadImage('ss3', '03_最近上新.png', this)">下载 PNG</button>
-      </div>
-      <div class="preview-frame">
-        <div class="preview-scale">
-          <div class="canvas" id="ss3">
-            <div class="copy">
-              <div class="eyebrow">最近上新</div>
-              <h3 class="title">新上了什么，先看这一排</h3>
-              <p class="subtitle">从首页直接发现新 TAP，并进入对应酒吧与酒款详情</p>
-            </div>
-            <phone-frame
-              label="待上传：首页“最近上新”横向酒款卡片"></phone-frame>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="shot">
-      <div class="shot-tools">
-        <div class="shot-heading">
-          <h2>04 酒吧实时酒单</h2>
-          <span class="shot-status">待最终截图</span>
-        </div>
-        <button onclick="downloadImage('ss4', '04_酒吧实时酒单.png', this)">下载 PNG</button>
-      </div>
-      <div class="preview-frame">
-        <div class="preview-scale">
-          <div class="canvas" id="ss4">
-            <div class="copy">
-              <div class="eyebrow">实时酒单</div>
-              <h3 class="title">每家酒吧，今晚在售一眼看清</h3>
-              <p class="subtitle">酒名、酒厂、风格、ABV 与杯型价格清楚呈现</p>
-            </div>
-            <phone-frame
-              label="待上传：合作酒吧详情与最终实时酒单"></phone-frame>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="shot">
-      <div class="shot-tools">
-        <div class="shot-heading">
-          <h2>05 活动详情</h2>
-          <span class="shot-status">待新截图</span>
-        </div>
-        <button onclick="downloadImage('ss5', '05_活动详情.png', this)">下载 PNG</button>
-      </div>
-      <div class="preview-frame">
-        <div class="preview-scale">
-          <div class="canvas" id="ss5">
-            <div class="copy">
-              <div class="eyebrow">活动详情</div>
-              <h3 class="title">时间、地点与活动内容，一页看清</h3>
-              <p class="subtitle">从首页进入活动详情，也能继续查看举办酒吧</p>
-            </div>
-            <phone-frame
-              label="待上传：新版活动详情，包含真实活动图片和酒吧入口"></phone-frame>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="shot">
-      <div class="shot-tools">
-        <div class="shot-heading">
-          <h2>06 搜索发现</h2>
-          <span class="shot-status">待新截图</span>
-        </div>
-        <button onclick="downloadImage('ss6', '06_搜索发现.png', this)">下载 PNG</button>
-      </div>
-      <div class="preview-frame">
-        <div class="preview-scale">
-          <div class="canvas" id="ss6">
-            <div class="copy">
-              <div class="eyebrow">搜索发现</div>
-              <h3 class="title">不知道喝什么，从风格开始</h3>
-              <p class="subtitle">按酒款、酒厂、风格或酒吧，找到今晚想喝的</p>
-            </div>
-            <phone-frame
-              label="待上传高清：搜索首页或真实搜索结果"></phone-frame>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="shot">
-      <div class="shot-tools">
-        <div class="shot-heading">
-          <h2>07 我的 TAP</h2>
-          <span class="shot-status">待新截图</span>
-        </div>
-        <button onclick="downloadImage('ss7', '07_我的TAP.png', this)">下载 PNG</button>
-      </div>
-      <div class="preview-frame">
-        <div class="preview-scale">
-          <div class="canvas" id="ss7">
-            <div class="copy">
-              <div class="eyebrow">我的 TAP</div>
-              <h3 class="title">喝过的酒，留在自己的记录里</h3>
-              <p class="subtitle">私人记录按月份回看，也能进入报告与分享</p>
-            </div>
-            <phone-frame
-              label="待上传：我的页面，包含月度概览与最近记录"></phone-frame>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="shot">
-      <div class="shot-tools">
-        <div class="shot-heading">
-          <h2>08 月度 TAP 报告</h2>
-          <span class="shot-status">待新截图</span>
-        </div>
-        <button onclick="downloadImage('ss8', '08_月度TAP报告.png', this)">下载 PNG</button>
-      </div>
-      <div class="preview-frame">
-        <div class="preview-scale">
-          <div class="canvas" id="ss8">
-            <div class="copy">
-              <div class="eyebrow">月度报告</div>
-              <h3 class="title">这个月喝过什么，一页回看</h3>
-              <p class="subtitle">本月 TAP、新增酒款、酒吧与风格分布清楚呈现</p>
-            </div>
-            <phone-frame
-              label="待上传：当前月份 TAP 报告与风格筛选"></phone-frame>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="shot">
-      <div class="shot-tools">
-        <div class="shot-heading">
-          <h2>09 关注酒吧</h2>
-          <span class="shot-status">待新截图</span>
-        </div>
-        <button onclick="downloadImage('ss9', '09_关注酒吧.png', this)">下载 PNG</button>
-      </div>
-      <div class="preview-frame">
-        <div class="preview-scale">
-          <div class="canvas" id="ss9">
-            <div class="copy">
-              <div class="eyebrow">关注酒吧</div>
-              <h3 class="title">喜欢的酒吧，集中管理</h3>
-              <p class="subtitle">随时开关上新通知，关注关系仅自己可见</p>
-            </div>
-            <phone-frame
-              label="待上传：新版关注酒吧管理页面"></phone-frame>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="shot">
-      <div class="shot-tools">
-        <div class="shot-heading">
-          <h2>10 TAP 分享</h2>
-          <span class="shot-status">待新截图</span>
-        </div>
-        <button onclick="downloadImage('ss10', '10_TAP分享.png', this)">下载 PNG</button>
-      </div>
-      <div class="preview-frame">
-        <div class="preview-scale">
-          <div class="canvas" id="ss10">
-            <div class="copy">
-              <div class="eyebrow">TAP 分享</div>
-              <h3 class="title">今晚与本月的新发现，排成一张图</h3>
-              <p class="subtitle">生成本地分享图片，不上传你的照片或私人记录</p>
-            </div>
-            <phone-frame
-              label="待上传：今晚或月度 TAP 分享图片预览"
-              fit="contain"></phone-frame>
-          </div>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <template id="phoneTemplate">
-    <div class="device">
-      <div class="screen">
-        <div class="notch"></div>
-        <label class="upload-label">
-          <span>
-            <strong>点击上传真实截图</strong>
-            建议使用对应页面的手机模拟器截图
-          </span>
-          <input type="file" class="file-input" accept="image/png,image/jpeg,image/webp" onchange="loadImage(event)">
-        </label>
-        <img class="uploaded" alt="">
-        <input
-          type="file"
-          class="file-input replace-input"
-          aria-label="替换当前截图"
-          accept="image/png,image/jpeg,image/webp"
-          onchange="loadImage(event)">
-      </div>
-    </div>
   </template>
-
   <script>
-    customElements.define('phone-frame', class extends HTMLElement {
-      connectedCallback() {
-        const template = document.getElementById('phoneTemplate');
-        const node = template.content.cloneNode(true);
-        const label = this.getAttribute('label');
-        const src = this.getAttribute('src');
-        const fit = this.getAttribute('fit');
-        const screen = node.querySelector('.screen');
-        const img = node.querySelector('.uploaded');
-        if (label) {
-          node.querySelector('.upload-label span').append(document.createElement('br'), label);
-        }
-        if (fit === 'contain') {
-          screen.classList.add('contain');
-        }
-        if (src) {
-          img.src = src;
-          screen.classList.add('loaded');
-        }
-        this.replaceWith(node);
+    const captions = [
+  [
+    "门店酒单",
+    "出门前，先看酒单",
+    "查看门店在售酒款、风格与酒精度"
+  ],
+  [
+    "全部上新",
+    "哪家酒吧刚上新？",
+    "按日期和门店，翻看本城新上的酒"
+  ],
+  [
+    "组合搜索",
+    "按酒厂和风格找酒",
+    "搜「艾尔复兴 酸」，看看哪家店有售"
+  ],
+  [
+    "酒厂详情",
+    "喜欢的酒厂，哪里喝得到",
+    "从酒厂的酒款列表找到供应门店"
+  ],
+  [
+    "今晚",
+    "看看今晚去哪家",
+    "浏览适合你的上新和本城公开酒单"
+  ],
+  [
+    "月度TAP报告",
+    "这个月喝过什么？",
+    "按风格回看当月的酒款与门店记录"
+  ],
+  [
+    "TAP记录",
+    "记下在哪天、哪家店喝过",
+    "在酒款详情里修改这家店的记录日期"
+  ]
+];
+    const shots = [];
+
+    function draw(shot) {
+      const [w, h] = document.querySelector('#sizeSelect').value.split('x').map(Number);
+      const { canvas, image, caption } = shot;
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d', { alpha: false });
+      const background = ctx.createLinearGradient(0, 0, w, h);
+      background.addColorStop(0, '#32271e');
+      background.addColorStop(0.45, '#151413');
+      background.addColorStop(1, '#090909');
+      ctx.fillStyle = background;
+      ctx.fillRect(0, 0, w, h);
+      ctx.textAlign = 'center';
+      const font = '"PingFang SC", system-ui, sans-serif';
+      for (const [i, y, size, weight, color] of [
+        [0, .054, .026, 500, '#d4ac70'], [1, .105, .06, 650, '#f5f1e8'], [2, .137, .031, 400, '#c6bcae']
+      ]) {
+        ctx.fillStyle = color;
+        ctx.font = weight + ' ' + Math.round(w * size) + 'px ' + font;
+        ctx.fillText(caption[i], w / 2, h * y, w * .92);
       }
-    });
-
-    function readFileAsDataUrl(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = () => reject(reader.error);
-        reader.readAsDataURL(file);
-      });
+      const scale = Math.min(w * .86 / image.naturalWidth, h * .80 / image.naturalHeight);
+      const iw = image.naturalWidth * scale, ih = image.naturalHeight * scale;
+      const x = (w - iw) / 2, y = h * .17 + (h * .80 - ih) / 2;
+      ctx.beginPath();
+      ctx.roundRect(x, y, iw, ih, w * .036);
+      ctx.clip();
+      ctx.drawImage(image, x, y, iw, ih);
     }
 
-    function waitForImage(img) {
-      if (img.complete && img.naturalWidth > 0) return Promise.resolve();
-      return new Promise((resolve, reject) => {
-        img.onload = () => resolve();
-        img.onerror = () => reject(new Error('上传的截图图片无法读取，请重新导出 PNG 后再试。'));
-      });
+    function setCanvasSize() {
+      shots.forEach(shot => { if (shot.image.naturalWidth) draw(shot); });
     }
 
-    async function loadImage(event) {
-      const input = event.target;
-      const screen = input.closest('.screen');
-      const shot = input.closest('.shot');
-      const img = screen.querySelector('.uploaded');
-      if (!input.files || !input.files[0]) return;
-      screen.classList.remove('loaded');
-      try {
-        img.removeAttribute('src');
-        img.src = await readFileAsDataUrl(input.files[0]);
-        await waitForImage(img);
-        if (img.decode) await img.decode();
-        screen.classList.add('loaded');
-        const status = shot?.querySelector('.shot-status');
-        if (status) {
-          status.textContent = '已上传';
-          status.classList.add('ready');
+    async function download(shot) {
+      // Encode RGB scanlines explicitly: browsers can emit RGBA even for an opaque canvas.
+      const { width, height } = shot.canvas;
+      const pixels = shot.canvas.getContext('2d').getImageData(0, 0, width, height).data;
+      const rows = new Uint8Array(height * (1 + width * 3));
+      let src = 0, dst = 0;
+      for (let y = 0; y < height; y++) {
+        dst++; // PNG filter 0 for this row
+        for (let x = 0; x < width; x++, src += 4) {
+          rows[dst++] = pixels[src];
+          rows[dst++] = pixels[src + 1];
+          rows[dst++] = pixels[src + 2];
         }
-      } catch (error) {
-        console.error(error);
-        alert('上传的截图图片无法读取，请重新导出 PNG 后再试。');
       }
-    }
-
-    function setCanvasSize(value) {
-      const [width, height] = value.split('x').map(Number);
-      document.documentElement.style.setProperty('--canvas-width', `${width}px`);
-      document.documentElement.style.setProperty('--canvas-height', `${height}px`);
-      document.documentElement.style.setProperty('--preview-scale', width >= 1320 ? '0.25' : '0.2666667');
-    }
-
-    async function downloadImage(containerId, filename, button) {
-      const container = document.getElementById(containerId);
-      const scaler = container.parentElement;
-      const originalTransform = scaler.style.transform;
-      const originalText = button.innerText;
-
-      button.innerText = '生成中...';
-      button.disabled = true;
-
-      try {
-        const uploadedScreen = container.querySelector('.screen.loaded');
-        if (!uploadedScreen) {
-          const ok = confirm('这个截图还没有上传真实页面截图。仍然下载占位版吗？');
-          if (!ok) return;
-        } else {
-          const uploadedImage = uploadedScreen.querySelector('.uploaded');
-          await waitForImage(uploadedImage);
-          if (uploadedImage.decode) await uploadedImage.decode();
+      const stream = new Blob([rows]).stream().pipeThrough(new CompressionStream('deflate'));
+      const compressed = new Uint8Array(await new Response(stream).arrayBuffer());
+      function chunk(name, data) {
+        const bytes = new Uint8Array(data.length + 12);
+        const view = new DataView(bytes.buffer);
+        view.setUint32(0, data.length);
+        bytes.set(new TextEncoder().encode(name), 4);
+        bytes.set(data, 8);
+        let crc = -1;
+        for (const byte of bytes.subarray(4, bytes.length - 4)) {
+          crc ^= byte;
+          for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
         }
-
-        scaler.style.transform = 'scale(1)';
-        await new Promise((resolve) => setTimeout(resolve, 80));
-
-        const width = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--canvas-width'), 10);
-        const height = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--canvas-height'), 10);
-        if (typeof html2canvas !== 'function') {
-          throw new Error('截图生成组件未加载，请确认已在 taplist-mobile 运行 npm install。');
-        }
-
-        const outputCanvas = await html2canvas(container, {
-          width,
-          height,
-          scale: 1,
-          backgroundColor: '#0d0d0d',
-          logging: false,
-          useCORS: true,
-        });
-        const dataUrl = outputCanvas.toDataURL('image/png');
-
-        const link = document.createElement('a');
-        link.href = dataUrl;
-        link.download = filename;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-      } catch (error) {
-        console.error(error);
-        alert('生成失败，请打开浏览器控制台查看错误。');
-      } finally {
-        scaler.style.transform = originalTransform;
-        button.innerText = originalText;
-        button.disabled = false;
+        view.setUint32(bytes.length - 4, ~crc);
+        return bytes;
       }
+      const header = new Uint8Array(13);
+      const size = new DataView(header.buffer);
+      size.setUint32(0, width);
+      size.setUint32(4, height);
+      header.set([8, 2], 8);
+      const blob = new Blob([Uint8Array.of(137,80,78,71,13,10,26,10), chunk('IHDR', header),
+        chunk('IDAT', compressed), chunk('IEND', new Uint8Array())], { type: 'image/png' });
+      const link = document.createElement('a');
+      link.download = shot.name + '.png';
+      link.href = URL.createObjectURL(blob);
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
     }
 
     async function downloadAll(button) {
-      const originalText = button.innerText;
       button.disabled = true;
-      button.innerText = '批量生成中...';
-      const jobs = [
-        ['ss1', '01_附近酒吧.png'],
-        ['ss2', '02_今晚活动.png'],
-        ['ss3', '03_最近上新.png'],
-        ['ss4', '04_酒吧实时酒单.png'],
-        ['ss5', '05_活动详情.png'],
-        ['ss6', '06_搜索发现.png'],
-        ['ss7', '07_我的TAP.png'],
-        ['ss8', '08_月度TAP报告.png'],
-        ['ss9', '09_关注酒吧.png'],
-        ['ss10', '10_TAP分享.png'],
-      ];
       try {
-        const readyJobs = jobs.filter(([id]) => document.getElementById(id).querySelector('.screen.loaded'));
-        if (readyJobs.length === 0) {
-          alert('请先上传至少一张真实 TestFlight 截图。');
-          return;
+        await Promise.all(shots.map(shot => shot.image.decode()));
+        for (const shot of shots) {
+          draw(shot);
+          await download(shot);
+          await new Promise(resolve => setTimeout(resolve, 250));
         }
-        for (const [id, filename] of readyJobs) {
-          await downloadImage(id, filename, button);
-          await new Promise((resolve) => setTimeout(resolve, 250));
-        }
-      } finally {
-        button.innerText = originalText;
-        button.disabled = false;
-      }
+      } catch { alert('截图读取失败，请替换原图后重试。'); }
+      finally { button.disabled = false; }
     }
+
+    captions.forEach((caption, index) => {
+      const node = document.querySelector('#shotTemplate').content.cloneNode(true);
+      const name = String(index + 1).padStart(2, '0') + '_' + caption[0];
+      const shot = { name, caption, canvas: node.querySelector('canvas'), image: new Image() };
+      shots.push(shot);
+      node.querySelector('h2').textContent = name.replace('_', ' ');
+      const button = node.querySelector('button');
+      button.disabled = true;
+      button.onclick = () => download(shot);
+      shot.image.onload = () => { draw(shot); button.disabled = false; };
+      shot.image.src = taplistScreenshotSources[index];
+      const input = node.querySelector('input');
+      input.setAttribute('aria-label', '替换' + caption[0] + '截图');
+      input.onchange = async () => {
+        if (!input.files.length) return;
+        const image = new Image();
+        const url = URL.createObjectURL(input.files[0]);
+        try {
+          image.src = url;
+          await image.decode();
+          shot.image = image;
+          draw(shot);
+          button.disabled = false;
+        } catch { alert('无法读取这张图片，请重新选择。'); }
+        finally { URL.revokeObjectURL(url); input.value = ''; }
+      };
+      document.querySelector('.grid').append(node);
+    });
   </script>
 </body>
-
 </html>

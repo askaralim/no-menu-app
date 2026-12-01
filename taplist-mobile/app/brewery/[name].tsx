@@ -1,4 +1,3 @@
-import FontAwesome from '@expo/vector-icons/FontAwesome'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { LinearGradient } from 'expo-linear-gradient'
 import { Link, type Href, useLocalSearchParams } from 'expo-router'
@@ -11,20 +10,20 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { AtmosphereImage } from '@/components/taplist/AtmosphereImage'
 import { BackButton } from '@/components/taplist/BackButton'
 import { CachedImage } from '@/components/taplist/CachedImage'
 import { CityPickerModal } from '@/components/taplist/CityPickerModal'
+import { CityPickerTrigger } from '@/components/taplist/CityPickerTrigger'
 import {
   listCapsuleCardStyles,
   listCapsuleMetaStyle,
-  listCapsuleSecondaryStyle,
   listCapsuleTitleStyle,
 } from '@/components/taplist/listCapsuleCardStyle'
 import {
@@ -40,12 +39,17 @@ import type { MiniProductSearchResult } from '@/lib/types'
 import { localizedLocation, tr, useLanguage } from '@/lib/i18n'
 import { localizeBeerStyle } from '@/lib/styleLocalization'
 
+const CONTENT_MAX_WIDTH = 520
+const LOGO_MAX_HEIGHT = 240
+
 export default function BreweryScreen() {
   const { language, localized } = useLanguage()
   const insets = useSafeAreaInsets()
+  const { width } = useWindowDimensions()
+  const logoHeight = Math.min(LOGO_MAX_HEIGHT, (Math.min(width, CONTENT_MAX_WIDTH) - 2 * spacing.lg) * 3 / 4)
   const configured = useTaplistSupabaseReady()
   const { selectedCity, cities, canSelectCity, selectCity } = useTaplistCity()
-  const { name } = useLocalSearchParams<{ name: string }>()
+  const { name, label } = useLocalSearchParams<{ name: string; label?: string }>()
   const [cityPickerVisible, setCityPickerVisible] = useState(false)
   const breweryName = typeof name === 'string' ? name.trim() : ''
   const breweryId = UUID_PATTERN.test(breweryName) ? breweryName : null
@@ -75,7 +79,10 @@ export default function BreweryScreen() {
   })
   const brewery = breweryQuery.data?.brewery ?? null
   const products = dedupeProducts(productsQuery.data?.pages.flatMap((page) => page.results) ?? [])
-  const displayName = localized(brewery?.name_zh || breweryName || '未知酒厂', brewery?.name_en)
+  const routeLabel = typeof label === 'string' ? label.trim() : ''
+  const fallbackName = routeLabel && !UUID_PATTERN.test(routeLabel) ? routeLabel : breweryId ? '' : breweryName
+  const displayName = localized(brewery?.name_zh || brewery?.name_en, brewery?.name_en)
+    || fallbackName || tr(language, '酒厂', 'Brewery')
   const origin = brewery ? localizedLocation(language, brewery) : ''
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -91,7 +98,10 @@ export default function BreweryScreen() {
 
   return (
     <View style={styles.screen}>
-      <BackButton />
+      <View style={[styles.paddedContent, styles.toolbar, { paddingTop: insets.top + spacing.sm }]}>
+        <BackButton inline />
+        <CityPickerTrigger label={localized(selectedCity.label, selectedCity.label_en)} onPress={canSelectCity ? () => setCityPickerVisible(true) : undefined} />
+      </View>
       <CityPickerModal
         visible={cityPickerVisible}
         cities={cities}
@@ -108,34 +118,17 @@ export default function BreweryScreen() {
         scrollEventThrottle={16}
         onScroll={handleScroll}
         contentContainerStyle={styles.scrollContent}>
-        {brewery?.logo_url ? (
-          <AtmosphereImage
-            source={brewery.logo_url}
-            ossStyle="nm-cover"
-            aspectRatio={4 / 3}
-            overlayOpacity={0.2}
-            borderRadius={0}
-            contentFit="contain"
-          />
-        ) : null}
-        <View style={[styles.paddedContent, { paddingTop: brewery?.logo_url ? spacing.lg : insets.top + 74 }]}>
-        <View style={styles.header}>
-          <Text style={styles.title}>{displayName}</Text>
-          {language === 'zh' && brewery?.name_en ? <Text style={styles.englishName}>{brewery.name_en}</Text> : null}
-          {origin ? <Text style={styles.origin}>{origin}</Text> : null}
-        </View>
-
-        <View style={styles.toolbar}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={canSelectCity ? tr(language, `当前城市${selectedCity.label}，选择城市`, `Current city: ${localized(selectedCity.label, selectedCity.label_en)}. Select city`) : tr(language, `当前城市${selectedCity.label}`, `Current city: ${localized(selectedCity.label, selectedCity.label_en)}`)}
-            disabled={!canSelectCity}
-            onPress={() => setCityPickerVisible(true)}
-            style={({ pressed }) => [styles.cityButton, pressed && styles.pressed]}>
-            <Text style={styles.cityLabel}>{localized(selectedCity.label, selectedCity.label_en)}</Text>
-            {canSelectCity ? <FontAwesome name="angle-down" size={12} color={palette.gold} /> : null}
-          </Pressable>
-        </View>
+        <View style={styles.paddedContent}>
+          {brewery?.logo_url ? (
+            <View style={[styles.logoHero, { height: logoHeight }]}>
+              <CachedImage source={brewery.logo_url} contentFit="contain" style={styles.logoImage} />
+            </View>
+          ) : null}
+          <View style={styles.header}>
+            <Text style={styles.title}>{displayName}</Text>
+            {language === 'zh' && brewery?.name_en && brewery.name_en !== displayName ? <Text style={styles.englishName}>{brewery.name_en}</Text> : null}
+            {origin ? <Text style={styles.origin}>{origin}</Text> : null}
+          </View>
 
         {!configured ? (
           <EmptyState body={tr(language, '尚未连接酒单服务。', 'Taplist service is not connected.')} />
@@ -167,12 +160,13 @@ export default function BreweryScreen() {
   )
 }
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 function BreweryProductCard({ product }: { product: MiniProductSearchResult }) {
   const { language, localized } = useLanguage()
-  const meta = [localized(product.brewery, product.brewery_en), localizeBeerStyle(product.beer_style, language, product.beer_style_en)].filter(Boolean).join(' · ')
+  const beerStyle = localizeBeerStyle(product.beer_style, language, product.beer_style_en)
   const abv = typeof product.abv === 'number' ? `ABV ${product.abv}%` : null
+  const meta = [beerStyle, abv].filter(Boolean).join(' · ')
 
   return (
     <Link href={`/product/${encodeURIComponent(product.key)}` as Href} asChild>
@@ -186,11 +180,12 @@ function BreweryProductCard({ product }: { product: MiniProductSearchResult }) {
               <CachedImage
                 accessibilityLabel={tr(language, `${product.name}酒款图片`, `${localized(product.name, product.name_en)} image`)}
                 source={product.image_url}
+                contentFit="contain"
                 ossStyle="nm-thumb"
                 style={listCapsuleCardStyles.artwork}
               />
             </View>
-          ) : <View style={listCapsuleCardStyles.artworkSpacer} />}
+          ) : null}
           <View style={listCapsuleCardStyles.panel}>
             <LinearGradient
               colors={BEER_CARD_PANEL_COLORS}
@@ -201,8 +196,7 @@ function BreweryProductCard({ product }: { product: MiniProductSearchResult }) {
               <Text style={listCapsuleTitleStyle} numberOfLines={2} ellipsizeMode="tail">
                 {localized(product.name, product.name_en)}
               </Text>
-              {meta ? <Text style={listCapsuleMetaStyle} numberOfLines={1}>{meta}</Text> : null}
-              {abv ? <Text style={listCapsuleSecondaryStyle}>{abv}</Text> : null}
+              {meta ? <Text style={[listCapsuleMetaStyle, styles.productMeta]}>{meta}</Text> : null}
               {product.venues.length > 0 ? (
                 <>
                   <Text style={styles.availability}>{tr(language, `${product.venue_count} 家有售`, `Available at ${product.venue_count} bar${product.venue_count === 1 ? '' : 's'}`)}</Text>
@@ -241,19 +235,25 @@ function EmptyState({ body }: { body: string }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.background },
-  scrollContent: { width: '100%', maxWidth: 520, alignSelf: 'center', paddingBottom: spacing.xxl },
+  scrollContent: { width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center', paddingBottom: spacing.xxl },
   paddedContent: {
-    width: '100%', maxWidth: 520, alignSelf: 'center',
+    width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center',
     paddingHorizontal: spacing.lg,
   },
-  pressed: { opacity: 0.68 },
-  header: { minHeight: 88 },
+  header: {
+    paddingBottom: spacing.md, marginBottom: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.hairline,
+  },
+  logoHero: {
+    alignSelf: 'stretch', borderRadius: 12,
+    backgroundColor: palette.panelElevated, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.lg,
+  },
+  logoImage: { width: '88%', height: '88%' },
+  productMeta: { flex: 0 },
   title: { ...typography.headline, color: palette.text, fontSize: 27, lineHeight: 35, fontWeight: '600' },
   englishName: { ...typography.caption, color: palette.muted, marginTop: 2 },
   origin: { ...typography.caption, color: palette.muted, marginTop: 3 },
-  toolbar: { zIndex: 10, minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
-  cityButton: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 8, paddingLeft: 12 },
-  cityLabel: { ...typography.caption, color: palette.gold },
+  toolbar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingBottom: spacing.sm },
   loading: { paddingVertical: spacing.xxl, flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
   loadingMore: { paddingVertical: spacing.md, flexDirection: 'row', justifyContent: 'center', gap: spacing.sm, alignItems: 'center' },
   empty: { paddingVertical: spacing.xxl, borderTopWidth: 1, borderTopColor: palette.hairline },

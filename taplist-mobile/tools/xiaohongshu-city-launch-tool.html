@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>No Menu 成都 / 大鱼 BigFish Craftory 小红书工具</title>
+  <title>No Menu 珠海 / VEGA TAPROOM 小红书工具</title>
   <style>
     :root{color-scheme:dark;--bg:#0d0e0c;--panel:#151613;--line:#34352f;--text:#f4efe5;--muted:#aaa89f;--paper:#e8dfcf;--ink:#171814;--rust:#b64b32;--teal:#315d61}
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
@@ -16,17 +16,17 @@
   <main class="shell">
     <aside class="sidebar">
       <h1>NO MENU<br>城市 / 酒吧上线海报</h1>
-      <p class="intro">用一组克制的门店与实时酒单图片，介绍成都大鱼 BigFish Craftory。</p>
+      <p class="intro">制作珠海 VEGA TAPROOM 的门店介绍与酒单图片。</p>
       <section class="group">
         <h2 class="group-title">FEATURE INFO</h2>
         <div class="grid">
-          <div class="field"><label>城市</label><input id="city" value="成都"></div>
-          <div class="field"><label>城市英文</label><input id="cityEn" value="CHENGDU"></div>
-          <div class="field"><label>当前 Tap</label><input id="tapCount" value="24"></div>
+          <div class="field"><label>城市</label><input id="city" value="珠海"></div>
+          <div class="field"><label>城市英文</label><input id="cityEn" value="ZHUHAI"></div>
+          <div class="field"><label>当前 Tap</label><input id="tapCount" value="18"></div>
         </div>
-        <div class="field"><label>酒吧</label><input id="bar" value="大鱼 BigFish Craftory"></div>
-        <div class="field"><label>地址</label><input id="address" value="锦江区 · 宏济新路335号附1号"></div>
-        <div class="field"><label>营业时间</label><input id="hours" value="18:00–02:00"></div>
+        <div class="field"><label>酒吧</label><input id="bar" value="VEGA TAPROOM"></div>
+        <div class="field"><label>地址</label><input id="address" value="香洲区 · 金山一巷35号喜乐里104铺"></div>
+        <div class="field"><label>营业时间</label><input id="hours" value="18:30–01:00"></div>
       </section>
       <section class="group">
         <h2 class="group-title">REAL DATA</h2>
@@ -36,7 +36,7 @@
       <section class="group">
         <h2 class="group-title">PREVIEW / EXPORT</h2>
         <div class="field"><label>页面</label><select id="page"></select></div>
-        <div class="field"><label>文件名</label><input id="filename" value="no-menu-chengdu-bigfish"></div>
+        <div class="field"><label>文件名</label><input id="filename" value="no-menu-zhuhai-vega"></div>
         <div class="actions"><button class="action primary" id="download">下载当前页</button><button class="action" id="downloadAll">下载全部</button></div>
       </section>
     </aside>
@@ -45,30 +45,24 @@
   <script>
     if(new URLSearchParams(location.search).get('export')==='1')document.body.classList.add('export-mode')
     const items=[
-      {name:'岁岁如意11',brewery:'波莫纳岛',style:'柚子酸IPA',abv:'6.5%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/31632118-d79a-431f-aae0-122a160d4604/drinks/0bb13b79-8694-465a-84de-3b120400135f/mw59jh7f-sbzzandkdz.jpg'},
-      {name:'草莓咸柠古斯',brewery:'酒花民族',style:'水果古斯',abv:'4.7%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/31632118-d79a-431f-aae0-122a160d4604/drinks/e609eeac-627e-476c-b98b-a34b97a99117/mw5bjk0t-6b8polfyze.jpg'},
-      {name:'六度虚幻',brewery:'一滴',style:'水果酸艾尔',abv:'6.66%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/31632118-d79a-431f-aae0-122a160d4604/drinks/12d8f9d0-502c-43c0-b76d-da96ba0fc629/mw5bmmn1-42ljw051ll.jpg'},
-      {name:'果子交响',brewery:'玻璃金字塔',style:'果泥酸艾尔',abv:'7%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/31632118-d79a-431f-aae0-122a160d4604/drinks/f1ef92db-718d-4791-a777-05ec9206c282/mw5bozku-lmfufg0cey.jpg'},
-      {name:'弗雷昆·红绯蔻',brewery:'猫宁',style:'野菌苹果酒',abv:'5.5%',status:'上新',servings:[],image:'https://img.nomenuapp.com/prod/tenants/31632118-d79a-431f-aae0-122a160d4604/drinks/dd0ab374-a3e5-4700-b4bc-e88e8fdebbdf/mw5brj7u-01etdfvk7n.jpg'},
-      {name:'流体芝士',brewery:'一滴',style:'芝士蛋糕果泥酸艾尔',abv:'7.5%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/31632118-d79a-431f-aae0-122a160d4604/drinks/fd56ee2b-7fac-4de5-a609-d15ac0416838/mw5bu45v-l4ifo31gjz.jpg'},
-      {name:'蓝调迷踪',brewery:'一滴',style:'果泥酸艾尔',abv:'7.9%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/31632118-d79a-431f-aae0-122a160d4604/drinks/e6307388-20f3-4d36-845b-1a8727793d4d/mw5bvwh5-j89q61w95w.jpg'},
-      {name:'暗黑荣耀',brewery:'一滴',style:'奶油水果果昔酸艾尔',abv:'6.6%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/31632118-d79a-431f-aae0-122a160d4604/drinks/d4a4dfcb-dafa-4584-90e3-73beebd5f612/mw5bxodk-seqnr4zs6k.jpg'},
-      {name:'莓浆',brewery:'本澜',style:'红加仑过桶酸艾尔',abv:'5.5%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/31632118-d79a-431f-aae0-122a160d4604/drinks/57f02433-5c2c-4454-bb29-e4b1c3dfaa82/222bd10c-6ed8-46bc-8cf1-af382971ce76.jpg'},
-      {name:'白水',brewery:'本澜',style:'低温窖藏桶陈塞松',abv:'5%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/31632118-d79a-431f-aae0-122a160d4604/drinks/8dcf5a2c-6637-4e4c-91ed-455d7283c7c9/mw5c4qt7-g7z8fn5ypz.jpg'},
-      {name:'弦月',brewery:'本澜',style:'鼠尾草桶陈古斯',abv:'5%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/31632118-d79a-431f-aae0-122a160d4604/drinks/458895fb-7cd5-4f69-8528-d5a2ed659d05/4a785a01-cc8b-4dbf-8e99-9f874b6a1fb6.jpg'},
-      {name:'踪迹',brewery:'SOMA',style:'西海岸IPA',abv:'6.5%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/31632118-d79a-431f-aae0-122a160d4604/drinks/3fef35a0-a693-411f-801b-d43321c46b20/mw5c9meg-hg7pqkcbpm.jpg'},
-      {name:'暗流',brewery:'SOMA',style:'双倍浑浊IPA',abv:'8%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/31632118-d79a-431f-aae0-122a160d4604/drinks/12685a04-901d-4ad3-b8ba-db6d7a900b41/mw5cb66s-wdymdtaj5o.jpg'},
-      {name:'自由落体',brewery:'SOMA',style:'浑浊IPA',abv:'7%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/31632118-d79a-431f-aae0-122a160d4604/drinks/008b5b86-4a10-4644-9d93-4942e46b3c20/e116995e-a0b2-4d04-8457-4f4542fc9f4c.png'},
-      {name:'热烈人生',brewery:'SOMA',style:'双倍浑浊IPA',abv:'8%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/31632118-d79a-431f-aae0-122a160d4604/drinks/cb959154-ea41-4fe2-96c1-d08d13721a37/e7d88f2b-ed08-415c-b86c-3407a35700d4.png'},
-      {name:'乐谱',brewery:'SOMA',style:'三倍浑浊IPA',abv:'10%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/31632118-d79a-431f-aae0-122a160d4604/drinks/d23f8c60-adb7-46eb-b95f-44bfad973107/mw5cjbbl-aaex8iax5a.jpg'},
-      {name:'酒颂',brewery:'SOMA',style:'四倍浑浊IPA',abv:'12%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/31632118-d79a-431f-aae0-122a160d4604/drinks/1c6937d5-6737-4fec-a5f3-f7aa45aa17da/mw5ckh1j-rsale4cdv9.jpg'},
-      {name:'东极漩涡',brewery:'丹顿',style:'三倍浑浊IPA',abv:'10%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/31632118-d79a-431f-aae0-122a160d4604/drinks/6a87da83-8d9e-48cb-8f60-f322e7c6d2d4/mw5clref-ln0vtfhg45.jpg'},
-      {name:'赤羽暴跳',brewery:'雪梨山',style:'血橙增味淡色艾尔',abv:'4.5%',status:'上新',servings:[],image:'https://img.nomenuapp.com/prod/tenants/31632118-d79a-431f-aae0-122a160d4604/drinks/d76169b5-0611-488e-9bc9-ab27ffe8f0b1/542ed699-b041-469f-a51d-123b9bd3f9f2.jpg'},
-      {name:'黑金暴徒',brewery:'一滴',style:'帝国甜品世涛',abv:'10.7%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/31632118-d79a-431f-aae0-122a160d4604/drinks/2323bd4c-e1f5-4d26-aa2d-27c59ef6f206/mw5ghkol-jsvbw4690k.jpg'},
-      {name:'墨本黑',brewery:'酒花民族',style:'氮气干世涛',abv:'4.3%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/31632118-d79a-431f-aae0-122a160d4604/drinks/a7a78b86-a59b-4227-be43-81cd9bb8c936/mw5gjye9-ncfy105sij.jpg'},
-      {name:'法兰西风情',brewery:'布鲁斯奇酿酒厂',style:'法式拉格',abv:'4.7%',status:'上新',servings:[],image:'https://img.nomenuapp.com/prod/tenants/31632118-d79a-431f-aae0-122a160d4604/drinks/6b96948f-51e6-4574-b122-acd9add39a48/mw5gm4qr-qupqprax1j.jpg'},
-      {name:'丝绒苦啤',brewery:'安荷酒厂',style:'氮气苦啤',abv:'3.4%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/31632118-d79a-431f-aae0-122a160d4604/drinks/02661db1-9110-4e6c-b3dc-c36e5a12219e/mw5gp3s6-uf2eyumijk.jpg'},
-      {name:'巴伐利亚海勒斯',brewery:'涧溪',style:'拉格',abv:'4.2%',status:'上新',servings:[],image:'https://img.nomenuapp.com/prod/tenants/31632118-d79a-431f-aae0-122a160d4604/drinks/96aa8943-aa36-4725-8225-ad922d641018/mw5hn6uf-a5veh26mi4.jpg'}
+      {name:'斗门拉格',brewery:'青岛啤酒',style:'拉格',abv:'4%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/3fb6f076-6da5-4ceb-b358-c8a597b11e2c/drinks/a133fe92-fe60-4073-a7eb-0242328321e2/d3e8197a-ca4c-4ead-9715-03fb8de01863.png',country:'中国'},
+      {name:'黯牙',brewery:'幽灵镇',style:'浑浊IPA',abv:'6.8%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/3fb6f076-6da5-4ceb-b358-c8a597b11e2c/drinks/3ce12d8e-0c2a-407f-9899-9f5509a69b72/c4b805a3-e349-44b4-b68f-f654acf111e1.png',country:'美国'},
+      {name:'镜映效应',brewery:'空想主义',style:'美式淡色艾尔',abv:'3.5%',status:'上新',servings:[],image:'https://img.nomenuapp.com/prod/tenants/3fb6f076-6da5-4ceb-b358-c8a597b11e2c/drinks/cbde4fad-24f7-4024-be7c-afbb17501b3a/mwxlx8ro-u3rozgchhl.jpg'},
+      {name:'潜行故障',brewery:'哈德逊河谷',style:'酸IPA',abv:'7%',status:'上新',servings:[],image:'https://img.nomenuapp.com/prod/products/da6ecf6a-dcd0-40c1-b41c-83be2a0f3118/c69984de-d7f3-4e77-97e5-c092ab9e7a38.jpg',country:'美国'},
+      {name:'全面崩塌',brewery:'幽灵镇',style:'西海岸双倍IPA',abv:'7.1%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/3fb6f076-6da5-4ceb-b358-c8a597b11e2c/drinks/af110b03-7486-4970-a2be-217214087019/70786697-8d9d-4356-b204-b2045f8a9c3d.jpg',country:'美国'},
+      {name:'自然之子',brewery:'艾根伯格',style:'德式窖藏啤酒',abv:'4.8%',status:'上新',servings:[],image:'https://img.nomenuapp.com/prod/products/c7348e47-8537-46c3-a45b-a67ed99d14e5/7ae021dc-49c4-41cf-a57f-2320777bfb9c.jpg',country:'奥地利'},
+      {name:'老巴伐利亚传统小麦',brewery:'艾英格',style:'小麦啤酒',abv:'5.8%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/products/4d9528bf-195f-4d65-ae70-02f8b3897a21/6fda557d-7d37-45bf-9904-4fe8fd7d59af.jpg',country:'德国'},
+      {name:'背对背',brewery:'布劳吉',style:'比利时烈性金色艾尔',abv:'8%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/3fb6f076-6da5-4ceb-b358-c8a597b11e2c/drinks/b46abea7-e899-4558-9314-ae506fbef703/b7cae819-61db-44c0-ae32-b20f82e4bef8.jpg',country:'比利时'},
+      {name:'Golden Stone',brewery:'小野兽',style:'水果啤酒',abv:'8.1%',status:'上新',servings:[],image:'https://img.nomenuapp.com/prod/tenants/3fb6f076-6da5-4ceb-b358-c8a597b11e2c/drinks/cacab39b-c889-42f4-8eaa-59cc5a5ce800/mx0uuxmv-9itguz267d.jpg'},
+      {name:'守护',brewery:'马波隆',style:'南法窖藏啤酒',abv:'8.4%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/3fb6f076-6da5-4ceb-b358-c8a597b11e2c/drinks/81e1671b-f9d5-4a6d-a37f-39d6f88b45ca/d8ca110b-87fa-41a6-9420-cfedf9b33a80.jpg',country:'法国'},
+      {name:'憨憨',brewery:'亡语酒厂',style:'美式棕色艾尔',abv:'5.5%',status:'上新',servings:[],image:'https://img.nomenuapp.com/prod/tenants/3fb6f076-6da5-4ceb-b358-c8a597b11e2c/drinks/010d9817-9e8d-4f96-8704-4f24a3873f52/0612ab86-9905-4e4d-a419-df4eacec0749.jpg',country:'美国'},
+      {name:'黑金',brewery:'百德福',style:'深色拉格',abv:'4.7%',status:'上新',servings:[],image:'https://img.nomenuapp.com/prod/products/6cf786c8-8d2f-4eb7-ab5e-22009f5c4128/4b20e656-efd0-4b91-b5ff-74fec403f3eb.jpg',country:'捷克'},
+      {name:'钢铁脊梁',brewery:'面纱酒厂',style:'帝国世涛',abv:'12%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/3fb6f076-6da5-4ceb-b358-c8a597b11e2c/drinks/6431a8a3-7b8a-40bf-95ee-84f64e914564/e2154d50-bf36-48e9-b6f1-c5afd45b7d67.jpg',country:'美国'},
+      {name:'双倍爆汁',brewery:'焊接工厂',style:'DDH双倍浑浊IPA',abv:'8.6%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/products/4a160c86-fc58-4689-bd15-3e6a80934bb3/02606e44-9174-48fc-a73a-3cee5bb9c34f.png',country:'美国'},
+      {name:'浮光',brewery:'会饮酿造',style:'蜜桃李子白茶西打',abv:'2.7%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/3fb6f076-6da5-4ceb-b358-c8a597b11e2c/drinks/ae4cb50a-ef29-4f33-b196-fa832aa04e06/f0738bee-f807-4931-beb4-bb325152008c.png',country:'中国'},
+      {name:'桃太郎的北海道',brewery:'远山啤酒',style:'清酒酒粕果泥酸艾尔',abv:'5.8%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/products/c148ce97-f370-4293-84c9-2f1b6eeb6597/cd2572ad-22cf-463f-b23a-881190877366.jpg',country:'中国'},
+      {name:'黑加仑与静物',brewery:'鼻行兽',style:'黑加仑黑莓蔓越莓酸艾尔',abv:'6%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/3fb6f076-6da5-4ceb-b358-c8a597b11e2c/drinks/3f9a269e-a834-485d-ad8b-bd2421401475/0d6892b3-9dd4-434f-b3f2-577a1e82c070.jpg',country:'中国'},
+      {name:'浆果雨林',brewery:'Jollee',style:'浆果洛神花歌海娜',abv:'6.5%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/3fb6f076-6da5-4ceb-b358-c8a597b11e2c/drinks/5d23c78c-dcfb-4542-96bb-154a6e8014f9/622f7f42-289c-4266-a454-e0da4a0783a5.jpg',country:'中国'}
     ]
     const breweryCountries={'波莫纳岛':'英国','酒花民族':'澳大利亚','一滴':'澳大利亚','玻璃金字塔':'芬兰','猫宁':'新西兰','本澜':'英国','SOMA':'西班牙','丹顿':'澳大利亚','雪梨山':'澳大利亚','布鲁斯奇酿酒厂':'加拿大','安荷酒厂':'英国'}
     const $=id=>document.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d'),images=new Map();let data=structuredClone(items)

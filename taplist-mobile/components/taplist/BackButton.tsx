@@ -6,24 +6,29 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { palette } from '@/constants/design'
 import { tr, useLanguage } from '@/lib/i18n'
 
-export function BackButton() {
+export function BackButton({ inline = false, onPress, accessibilityLabel }: {
+  inline?: boolean
+  onPress?: () => void
+  accessibilityLabel?: string
+} = {}) {
   const { language } = useLanguage()
   const insets = useSafeAreaInsets()
 
   return (
     <Pressable
-      accessibilityLabel={tr(language, '返回', 'Back')}
-      hitSlop={10}
-      onPress={() => {
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? tr(language, '返回', 'Back')}
+      hitSlop={inline ? 3 : 10}
+      onPress={onPress ?? (() => {
         if (router.canGoBack()) {
           router.back()
         } else {
           router.replace('/')
         }
-      }}
+      })}
       style={({ pressed }) => [
         styles.button,
-        { top: insets.top + 14 },
+        !inline && [styles.floating, { top: insets.top + 14 }],
         pressed && styles.buttonPressed,
       ]}>
       <FontAwesome name="chevron-left" size={16} color={palette.text} />
@@ -33,9 +38,6 @@ export function BackButton() {
 
 const styles = StyleSheet.create({
   button: {
-    position: 'absolute',
-    left: 16,
-    zIndex: 10,
     width: 38,
     height: 38,
     borderRadius: 19,
@@ -45,6 +47,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(245,241,230,0.14)',
   },
+  floating: { position: 'absolute', left: 16, zIndex: 10 },
   buttonPressed: {
     transform: [{ scale: 0.96 }],
   },

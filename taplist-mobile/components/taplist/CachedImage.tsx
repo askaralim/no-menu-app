@@ -36,7 +36,7 @@ export function CachedImageBackground({
         source={source}
         ossStyle={ossStyle}
         {...props}
-        style={[StyleSheet.absoluteFillObject, imageStyle]}
+        style={[StyleSheet.absoluteFill, imageStyle]}
       />
       {children}
     </View>

@@ -36,21 +36,21 @@ export default function TabLayout() {
         name="index"
         options={{
           title: text.tonight,
-          tabBarIcon: ({ color }) => <TabBarIcon name="beer" color={color} />,
+          tabBarIcon: ({ focused }) => <TabBarIcon name="beer" color={focused ? palette.amber : palette.faint} />,
         }}
       />
       <Tabs.Screen
         name="search"
         options={{
           title: text.search,
-          tabBarIcon: ({ color }) => <TabBarIcon name="search" color={color} />,
+          tabBarIcon: ({ focused }) => <TabBarIcon name="search" color={focused ? palette.amber : palette.faint} />,
         }}
       />
       <Tabs.Screen
         name="mine"
         options={{
           title: text.mine,
-          tabBarIcon: ({ color }) => <TabBarIcon name="user-o" color={color} />,
+          tabBarIcon: ({ focused }) => <TabBarIcon name="user-o" color={focused ? palette.amber : palette.faint} />,
         }}
       />
     </Tabs>

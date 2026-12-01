@@ -59,6 +59,47 @@ async function harness({ backlog = 0, request } = {}) {
   }
 }
 
+test('search records a completion and contract-valid ranked bar, beer and brewery clicks without private text', async () => {
+  const h = await harness()
+  const { validate } = await import('../../services/consumer-intelligence/contracts/test/validation.js')
+  const search = { city: 'Shanghai', requestId: id(10), city_code: 'shanghai', query: 'private search' }
+  h.api.recordSearchCompleted(search, 'text', 0, 'brewery_style')
+  h.api.recordSearchFailure('Shanghai', 'pagination')
+  h.api.recordSearchResultOpened('beer', 2, search, { product_id: id(11), tenant_id: id(12), query: 'private search' })
+  h.api.recordSearchResultOpened('bar', 21, search, { tenant_id: id(13), product_id: id(11) })
+  h.api.recordSearchResultOpened('beer', 22, search, { source_drink_id: id(14) })
+  h.api.recordSearchResultOpened('brewery', 23, search, { company_id: id(15) })
+  h.api.recordSearchResultOpened('brewery', 1, { city: 'Shanghai' }, { company_id: 'catalog name' }, 'brewery_directory')
+  h.api.recordSearchResultOpened('bar', undefined, search, {}, 'search_alternate')
+  h.api.recordSearchResultOpened('bar', 1, search, { tenant_id: 'not-a-uuid' })
+  h.api.recordSearchResultOpened('bar', 0, search, { tenant_id: id(13) })
+  await h.advance(3000)
+  const events = h.events().flatMap(c => c.body.events)
+  const actions = events.filter(e => e.event_name === 'consumer_action')
+  const clicks = events.filter(e => e.event_name === 'search_result_opened')
+  assert.equal(actions.length, 1)
+  assert.equal(actions[0].action, 'search_completed')
+  assert.deepEqual(actions[0].search, { source: 'search', selected_city_code: 'shanghai', search_id: id(10),
+    filter_type: 'text', result_count: 0, intent: 'brewery_style' })
+  assert.equal(events.find(e => e.event_name === 'search_failed').stage, 'pagination')
+  assert.deepEqual(clicks.map(e => [e.display_position, e.result]), [
+    [2, { type: 'beer', product_id: id(11) }],
+    [21, { type: 'bar', tenant_id: id(13) }],
+    [22, { type: 'beer', source_drink_id: id(14) }],
+    [23, { type: 'brewery', company_id: id(15) }],
+    [1, { type: 'brewery' }],
+    [undefined, { type: 'bar' }],
+  ])
+  for (const event of events) assert.deepEqual(validate('events/event.schema.json', event), { ok: true, errors: null })
+  assert.ok(clicks.every(e => e.selected_city_code === 'shanghai'))
+  assert.equal(clicks.filter(e => e.search_id === id(10)).length, 5)
+  assert.ok(!JSON.stringify(events).includes('private search'))
+  await h.api.setIntelligenceConsent(false)
+  h.api.recordSearchResultOpened('bar', 1, search, { tenant_id: id(13) })
+  await h.advance(3000)
+  assert.equal(h.events().flatMap(c => c.body.events).filter(e => e.event_name === 'search_result_opened').length, 6)
+})
+
 test('short batch deadline is not postponed by continuing clicks; 20 events schedule immediate background flush', async () => {
   const h = await harness()
   h.enqueue(); await h.advance(2000); h.enqueue(); await h.advance(999)

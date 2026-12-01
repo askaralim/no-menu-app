@@ -181,7 +181,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   border: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: palette.line,

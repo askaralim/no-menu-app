@@ -2,7 +2,7 @@
   "expo": {
     "name": "No Menu",
     "slug": "no-menu-app",
-    "version": "1.3.2",
+    "version": "1.4.0",
     "runtimeVersion": {
       "policy": "fingerprint"
     },
@@ -13,7 +13,6 @@
     "icon": "./assets/images/icon.png",
     "scheme": "nomenuapp",
     "userInterfaceStyle": "dark",
-    "newArchEnabled": true,
     "splash": {
       "image": "./assets/images/splash-icon.png",
       "resizeMode": "contain",
@@ -23,7 +22,7 @@
       "supportsTablet": false,
       "usesAppleSignIn": true,
       "bundleIdentifier": "com.nomenuapp.taplist",
-      "buildNumber": "48",
+      "buildNumber": "53",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSPhotoLibraryUsageDescription": "No Menu 需要访问相册权限以保存酒单图片。",
@@ -39,7 +38,6 @@
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#0D0D0D"
       },
-      "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "package": "com.nomenuapp.taplist"
     },

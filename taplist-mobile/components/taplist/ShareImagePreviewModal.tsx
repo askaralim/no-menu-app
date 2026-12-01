@@ -1,6 +1,6 @@
 import * as Sharing from 'expo-sharing'
 import { useRef, useState } from 'react'
-import { ActivityIndicator, Alert, Image, InteractionManager, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Alert, Image, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { palette, spacing, typography } from '@/constants/design'
@@ -25,7 +25,7 @@ export function ShareImagePreviewModal({ uri, onClose }: Props) {
     setSharing(true)
     onClose()
     if (Platform.OS !== 'ios') {
-      InteractionManager.runAfterInteractions(() => void sharePendingImage())
+      requestAnimationFrame(() => void sharePendingImage())
     }
   }
 

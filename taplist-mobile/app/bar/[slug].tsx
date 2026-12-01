@@ -44,7 +44,7 @@ export default function BarDetailScreen() {
   const [isSavingTaplist, setIsSavingTaplist] = useState(false)
   const [followBusy, setFollowBusy] = useState(false)
   const [showNotificationPrompt, setShowNotificationPrompt] = useState(false)
-  const { slug, fromPush } = useLocalSearchParams<{ slug: string; fromPush?: string }>()
+  const { slug, fromPush, source } = useLocalSearchParams<{ slug: string; fromPush?: string; source?: string }>()
   const configured = useTaplistSupabaseReady()
 
   const tenantQuery = useQuery({
@@ -55,7 +55,7 @@ export default function BarDetailScreen() {
 
   const tenantResult = tenantQuery.data
   const tenant = tenantResult?.ok ? tenantResult.tenant : null
-  useIntelligenceDetail('bar_opened', { tenant_id: tenant?.id }, fromPush === '1' ? 'push' : 'direct')
+  useIntelligenceDetail('bar_opened', { tenant_id: tenant?.id }, fromPush === '1' ? 'push' : source === 'search_alternate' ? source : 'direct')
 
   const drinksQuery = useQuery({
     queryKey: ['taplist', 'drinks', tenant?.id],
@@ -594,7 +594,7 @@ const styles = StyleSheet.create({
     top: 0,
   },
   saveOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: 20,
     alignItems: 'center',
     justifyContent: 'center',

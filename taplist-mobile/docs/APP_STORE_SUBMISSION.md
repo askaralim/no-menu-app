@@ -1,6 +1,8 @@
 # No Menu Tap List — App Store Connect MVP checklist
 
-> **Current live release:** `1.3.2` build `48` was approved and confirmed available on the App Store on 2026-09-03 — use [APP_STORE_CONNECT_1.3.2.md](./APP_STORE_CONNECT_1.3.2.md). This file is the generic preflight checklist.
+> **2026-11-30:** TestFlight testing passed and iOS `1.4.0` was approved and released on the App Store. See the [1.4.0 release record](./APP_STORE_CONNECT_1.4.0.md).
+
+> **Previous release:** `1.3.2` build `48` was approved and confirmed available on the App Store on 2026-09-03 — use [APP_STORE_CONNECT_1.3.2.md](./APP_STORE_CONNECT_1.3.2.md). This file is the generic preflight checklist.
 
 Use this before uploading a **production** iOS build. Demo seed data (`taplist-demo-*` bars) is acceptable for TestFlight; replace with real bars before public App Store release if desired.
 

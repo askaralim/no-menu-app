@@ -1,5 +1,4 @@
-import { useIsFocused } from '@react-navigation/native'
-import { router, useLocalSearchParams, type Href } from 'expo-router'
+import { router, useIsFocused, useLocalSearchParams, type Href } from 'expo-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -30,8 +29,7 @@ function rowsFor(result: FeedResult | undefined): Row[] {
       previousVenue = ''
       previousDay = day
     }
-    // Only consecutive rows are grouped. This preserves server chronology,
-    // including when the next cursor page continues the same venue/day.
+    // The server groups the full instance before splitting it into pages.
     if (item.tenant_id !== previousVenue) {
       rows.push({ key: `venue:${item.item_id}`, kind: 'venue', item })
       previousVenue = item.tenant_id
@@ -111,9 +109,9 @@ function FeedPanel({ city, mode, enabled, active, onLatest }: { city: string; mo
       onScroll={exposure.invalidate} scrollEventThrottle={32}
       onEndReached={() => { if (active && !feed.pageError) void feed.loadMore() }} onEndReachedThreshold={0.4}
       ListHeaderComponent={result?.items.length ? <View style={styles.description}>
-        <Text style={styles.descriptionText}>{mode === 'for_you' ? tr(language, '根据你 TAP 过的酒款风格匹配', 'Matched to the styles you’ve logged') : tr(language, '最近 14 天 · 按上枪时间排列', 'Last 14 days · By tap date')}</Text>
+        <Text style={styles.descriptionText}>{mode === 'for_you' ? tr(language, '根据你 TAP 过的酒款风格匹配', 'Matched to the styles you’ve logged') : tr(language, '最近 14 天 · 按日期和门店分组', 'Last 14 days · Grouped by date and venue')}</Text>
         {mode === 'for_you' ? <FeedExplanation onVisibilityChange={setExplanationOpen} /> : null}
-      </View> : null}
+      </View> : undefined}
       ListEmptyComponent={loading ? <FeedSkeleton /> : <View style={styles.empty}>
         <Text style={styles.emptyText}>{!INTELLIGENCE_ENABLED || feed.isError && !guest ? tr(language, '上新酒款暂时不可用，请稍后重试。', 'New on Tap is temporarily unavailable. Please try again.') : emptyText}</Text>
         {INTELLIGENCE_ENABLED && (feed.isError || building) ? <Pressable style={styles.action} onPress={() => void feed.refresh()}><Text style={styles.actionText}>{tr(language, '重试', 'Try again')}</Text></Pressable> : null}
@@ -143,7 +141,7 @@ function FeedPanel({ city, mode, enabled, active, onLatest }: { city: string; mo
         <Pressable style={styles.action} onPress={() => void (feed.pageError instanceof IntelligenceError && feed.pageError.status === 410 ? feed.refresh() : feed.loadMore())}>
           <Text style={styles.actionText}>{tr(language, '重试', 'Try again')}</Text>
         </Pressable>
-      </View> : null} />
+      </View> : undefined} />
   </View>
 }
 

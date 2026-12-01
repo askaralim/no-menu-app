@@ -7,6 +7,7 @@ import { taplistCityMatches } from '@/lib/taplistCity'
 import { useLanguage } from '@/lib/i18n'
 import type { PublicTaplistCity } from '@/lib/types'
 import { trackEvent } from '@/lib/analytics'
+import { recordCityChanged } from '@/lib/intelligenceAnalytics'
 
 type CityPickerEntry =
   | { kind: 'city'; city: PublicTaplistCity }
@@ -18,12 +19,14 @@ export function CityPickerModal({
   visible,
   cities,
   selectedCity,
+  firstPartyOnly = false,
   onClose,
   onSelect,
 }: {
   visible: boolean
   cities: PublicTaplistCity[]
   selectedCity: PublicTaplistCity
+  firstPartyOnly?: boolean
   onClose: () => void
   onSelect: (city: PublicTaplistCity) => void
 }) {
@@ -39,7 +42,10 @@ export function CityPickerModal({
         accessibilityLabel={`${text.selectCity}: ${localized(city.label, city.label_en || city.city)}`}
         accessibilityState={{ selected }}
         onPress={() => {
-          if (!selected) trackEvent('city_changed', { from_city: selectedCity.city, to_city: city.city })
+          if (!selected) {
+            if (firstPartyOnly) recordCityChanged(selectedCity.city, city.city)
+            else trackEvent('city_changed', { from_city: selectedCity.city, to_city: city.city })
+          }
           onSelect(city)
         }}
         style={({ pressed }) => [

@@ -48,6 +48,7 @@ export async function fetchBeerFeed(sourceCity: string, mode: FeedMode, surface:
   if (context && context.session_id !== intelligenceContext().analytics?.session_id) throw new IntelligenceError(410, 'FEED_CONTEXT_EXPIRED')
   const instance = prior?.feed_instance_id || randomUUID()
   const query = new URLSearchParams({ city_code: city.city_code, mode, surface, feed_instance_id: instance, limit: surface === 'home' ? '6' : '20' })
+  if (mode === 'latest' && surface === 'feed_page') query.set('group_by', 'day_venue')
   if (prior?.page?.next_cursor) query.set('cursor', prior.page.next_cursor)
   const headers: Record<string, string> = {}
   if (token) headers.Authorization = `Bearer ${token}`

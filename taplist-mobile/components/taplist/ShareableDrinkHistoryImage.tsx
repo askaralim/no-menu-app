@@ -1,10 +1,11 @@
 import { forwardRef, useImperativeHandle, useRef } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import ViewShot from 'react-native-view-shot'
+import ViewShot, { type ViewShotRef } from 'react-native-view-shot'
 
 import { CachedImage } from '@/components/taplist/CachedImage'
 import { defaultBeerArtwork } from '@/components/taplist/defaultBeerArtwork'
 import { palette, spacing, typography } from '@/constants/design'
+import { shanghaiDate } from '@/lib/formatTaplist'
 import { localizedCompactOrigin, tr, useLanguage } from '@/lib/i18n'
 import { localizeBeerStyle } from '@/lib/styleLocalization'
 import type { MyDrinkHistoryRow } from '@/lib/types'
@@ -15,7 +16,7 @@ export const ShareableDrinkHistoryImage = forwardRef<
   ShareableDrinkHistoryImageHandle,
   { item: MyDrinkHistoryRow }
 >(function ShareableDrinkHistoryImage({ item }, ref) {
-  const shotRef = useRef<ViewShot>(null)
+  const shotRef = useRef<ViewShotRef>(null)
   const { language, localized } = useLanguage()
   const venues = [...item.venues]
     .sort((left, right) => new Date(right.first_drank_at).getTime() - new Date(left.first_drank_at).getTime())
@@ -81,8 +82,7 @@ function formatDate(value: string) {
 }
 
 function formatDateShort(value: string) {
-  const date = new Date(value)
-  return `${String(date.getMonth() + 1).padStart(2, '0')}.${String(date.getDate()).padStart(2, '0')}`
+  return shanghaiDate(value).slice(5).replace('-', '.')
 }
 
 function formatVenueTitle(venue: MyDrinkHistoryRow['venues'][number], language: 'zh' | 'en') {

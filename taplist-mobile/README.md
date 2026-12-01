@@ -13,13 +13,15 @@ consumer app must not depend on POS UI or mutate POS workflows.
 
 Monorepo doc index: [`../docs/INDEX.md`](../docs/INDEX.md).  
 
-**Status (2026-11-13):** App Store `1.3.2` (build48) + production OTA 已发布，用户确认本轮功能完成。最新记录的 OTA group 为 `756d0c78-7371-4829-87af-e1ef29e3fba5`；包含酒厂 company ID 跳转与旗标展示、酒单产地、TAP 交互和事件上传优化，详见 [OTA发布与回退记录](docs/OTA_CANDIDATE_2026-11-10.md)。微信小程序 `1.5.1` 已于 2026-11-13 获用户确认正式上线，取代 `1.5.0`。
+**Current release status (2026-11-30):** Taplist iOS `1.4.0` passed TestFlight testing and was approved and released on the App Store. The previous App Store release was `1.3.2` (build 48), with production OTA updates. See the [1.4.0 release record](docs/APP_STORE_CONNECT_1.4.0.md).
+
+**OTA status (2026-11-13):** App Store `1.3.2` (build48) + production OTA 已发布，用户确认本轮功能完成。最新记录的 OTA group 为 `756d0c78-7371-4829-87af-e1ef29e3fba5`；包含酒厂 company ID 跳转与旗标展示、酒单产地、TAP 交互和事件上传优化，详见 [OTA发布与回退记录](docs/OTA_CANDIDATE_2026-11-10.md)。微信小程序 `1.5.1` 已于 2026-11-13 获用户确认正式上线，取代 `1.5.0`。
 
 **本轮功能收口：** TAP 按钮与文案已跨端统一；酒厂关联使用 company ID 优先、旧名称回退，门店级 `display_name/display_name_en` 可按 tenant 配置显示“旗标 + 酒厂”；酒吧酒款列表显示城市优先/国家回退的产地，酒款详情主标题为 `36/43`。2026-11-13 只读复核确认生产已有 tenant 开关和全部 8 个 V2 RPC，国家代码仅剩 1 家未补齐，83 个 tenant 中已有 2 个开启旗标。功能已随上述 Taplist OTA 和小程序 `1.5.1` 上线。
 
 当前功能、客户端边界和发布状态以 [产品能力矩阵（2026-11-10）](docs/PRODUCT_SURFACES_2026-11-10.md) 为准；历史发布文档用于追溯，不应单独作为线上能力判断依据。
 
-**6×6 活动展示：** 首页入口、活动详情内容与全部图片已 OTA，用户于2026-11-10确认验证完成。线上护照、打卡与海报生成仍由小程序承接；当前正式小程序版本为 `1.5.1`。正式活动小程序码已配置，扫码验收及后台维护规则见 [活动上线记录](../services/consumer-intelligence/CAMPAIGN_ANALYTICS.md#正式活动码与后台维护2026-11-10)。
+**6×6 活动展示：** 首页入口、活动详情内容与全部图片已 OTA，用户于2026-11-10确认验证完成。线上护照、打卡与海报生成仍由小程序承接。正式活动小程序码已配置，扫码验收及后台维护规则见 [活动上线记录](../services/consumer-intelligence/CAMPAIGN_ANALYTICS.md#正式活动码与后台维护2026-11-10)。上一版小程序 `1.5.3` 已上线并完成验证，见 [小程序发布记录](../../no-menu-miniprogram/docs/releases/2026-11-21-v1.5.3.md)。
 
 Tonight POS `1.1.2` is also **Approved / live** — see `mobile/docs/APP_STORE_CONNECT_1.1.2.md`.
 

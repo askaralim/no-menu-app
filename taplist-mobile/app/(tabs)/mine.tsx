@@ -10,7 +10,7 @@ import { CachedImage } from '@/components/taplist/CachedImage'
 import { palette, spacing, typography } from '@/constants/design'
 import { resetUser, trackEvent } from '@/lib/analytics'
 import { getMyConsumerProfile } from '@/lib/api/consumerProfile'
-import { getMyDrinkHistory, getMyDrinkInsights, getMyDrinkSummary } from '@/lib/api/drinkLog'
+import { type DrinkHistoryMonth, getMyDrinkHistory, getMyDrinkHistoryMonths, getMyDrinkInsights, getMyDrinkSummary } from '@/lib/api/drinkLog'
 import { deleteDrinkLogAccount, getAccountProtectionState, isAppleCancellation, protectDrinkLogWithApple, readDrinkLogSession } from '@/lib/drinkLogAuth'
 import { tr, useLanguage } from '@/lib/i18n'
 import { localizeBeerStyle } from '@/lib/styleLocalization'
@@ -37,6 +37,11 @@ export default function MineScreen() {
     queryFn: () => getMyDrinkHistory(),
     enabled: hasSession,
   })
+  const monthsQuery = useQuery({
+    queryKey: ['drink-log', 'history', sessionQuery.data?.user.id, 'months'],
+    queryFn: getMyDrinkHistoryMonths,
+    enabled: hasSession,
+  })
   const summaryQuery = useQuery({
     queryKey: ['drink-log', 'summary'],
     queryFn: getMyDrinkSummary,
@@ -58,7 +63,7 @@ export default function MineScreen() {
     void getAccountProtectionState().then(setProtection)
   }, [])
 
-  const groups = useMemo(() => groupByMonth(historyQuery.data ?? [], language), [historyQuery.data, language])
+  const groups = useMemo(() => groupByMonth(historyQuery.data ?? [], language, monthsQuery.data), [historyQuery.data, monthsQuery.data, language])
   const historyReadFailed = sessionQuery.isError || (hasSession && historyQuery.isError)
   const linkApple = async () => {
     trackEvent('apple_link_started')
@@ -221,14 +226,18 @@ export default function MineScreen() {
           <Text style={styles.historyTitle}>{tr(language, 'TAP 记录', 'TAP history')}</Text>
         </View>
 
+        {hasSession && monthsQuery.isError ? (
+          <RefreshNotice message={tr(language, '暂时无法更新月份目录', 'Unable to refresh monthly archive')}
+            busy={monthsQuery.isFetching} onRetry={() => void monthsQuery.refetch()} />
+        ) : null}
         {historyReadFailed ? (
           <RefreshNotice message={tr(language, '暂时无法更新 TAP 记录', 'Unable to refresh TAP history')}
             busy={sessionQuery.isFetching || historyQuery.isFetching}
             onRetry={() => void (sessionQuery.isError ? sessionQuery.refetch() : historyQuery.refetch())} />
         ) : null}
-        {sessionQuery.isPending || (hasSession && historyQuery.isPending) ? (
+        {sessionQuery.isPending || (!groups.length && hasSession && (historyQuery.isPending || monthsQuery.isPending)) ? (
           <ActivityIndicator color={palette.amber} style={styles.loading} />
-        ) : historyReadFailed && groups.length === 0 ? null : groups.length === 0 ? (
+        ) : (historyReadFailed || (hasSession && monthsQuery.isError)) && groups.length === 0 ? null : groups.length === 0 ? (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>{tr(language, '还没有 TAP 记录', 'No TAP history yet')}</Text>
             <Text style={styles.emptyBody}>{tr(language, '看到喝过的酒，点一下「记一杯」，它就会留在这里。', 'Choose “Tap it” on a beer to keep it here.')}</Text>
@@ -247,7 +256,7 @@ export default function MineScreen() {
                   <View style={[styles.timelineDot, isCurrentMonth && styles.timelineDotCurrent]} />
                   <View style={styles.monthHeader}>
                     <Text style={[styles.monthLabel, isCurrentMonth && styles.monthLabelCurrent]}>{group.label}</Text>
-                    <Text style={styles.monthCount}>{tr(language, `${group.items.length} 款`, `${group.items.length} beers`)}</Text>
+                    {group.count !== undefined ? <Text style={styles.monthCount}>{tr(language, `${group.count} 款`, `${group.count} beers`)}</Text> : null}
                   </View>
                   {isCurrentMonth ? group.days.map((day) => (
                     <View key={day.key} style={styles.day}>
@@ -263,13 +272,12 @@ export default function MineScreen() {
                         ))}
                       </View>
                     </View>
-                  )) : (
+                  )) : null}
+                  {!isCurrentMonth || group.items.length < (group.count ?? 0) ? (
                     <View style={styles.monthPreviewRow}>
-                      {group.items.slice(0, 5).map((item) => (
-                        <View key={item.light_id} style={styles.previewArtSlot}>
-                          {item.image_url ? (
-                            <CachedImage source={item.image_url} ossStyle="nm-thumb" style={styles.previewArt} />
-                          ) : null}
+                      {!isCurrentMonth && group.previewImages.map((url, index) => (
+                        <View key={`${index}:${url}`} style={styles.previewArtSlot}>
+                          <CachedImage source={url} ossStyle="nm-thumb" style={styles.previewArt} />
                         </View>
                       ))}
                       <Pressable
@@ -281,7 +289,7 @@ export default function MineScreen() {
                         <FontAwesome name="angle-right" size={14} color={palette.faint} />
                       </Pressable>
                     </View>
-                  )}
+                  ) : null}
                 </View>
               )
             })}
@@ -368,7 +376,7 @@ function DrinkGridItem({ item }: { item: MyDrinkHistoryRow }) {
   )
 }
 
-function groupByMonth(items: MyDrinkHistoryRow[], language: 'zh' | 'en') {
+function groupByMonth(items: MyDrinkHistoryRow[], language: 'zh' | 'en', months?: DrinkHistoryMonth[]) {
   const map = new Map<string, Map<string, MyDrinkHistoryRow[]>>()
   items.forEach((item) => {
     const activityByMonth = new Map<string, string>()
@@ -385,14 +393,16 @@ function groupByMonth(items: MyDrinkHistoryRow[], language: 'zh' | 'en') {
 
     activityByMonth.forEach((activityAt, monthKey) => {
       const date = new Date(activityAt)
-      const dayKey = `${monthKey}-${String(date.getDate()).padStart(2, '0')}`
+      const dayKey = `${monthKey}-${shanghaiDateKey(date).slice(-2)}`
       const month = map.get(monthKey) ?? new Map<string, MyDrinkHistoryRow[]>()
       const activityItem = { ...item, last_activity_at: activityAt }
       month.set(dayKey, [...(month.get(dayKey) ?? []), activityItem])
       map.set(monthKey, month)
     })
   })
-  return [...map.entries()].sort(([a], [b]) => b.localeCompare(a)).map(([key, month]) => {
+  const directory = months ?? [...map.keys()].sort().reverse().map(month_key => ({ month_key, drink_count: undefined, preview_image_urls: undefined }))
+  return directory.map(({ month_key: key, drink_count: count, preview_image_urls }) => {
+    const month = map.get(key) ?? new Map<string, MyDrinkHistoryRow[]>()
     const [year, monthNumber] = key.split('-')
     const days = [...month.entries()]
       .sort(([a], [b]) => b.localeCompare(a))
@@ -403,19 +413,26 @@ function groupByMonth(items: MyDrinkHistoryRow[], language: 'zh' | 'en') {
           new Date(b.last_activity_at).getTime() - new Date(a.last_activity_at).getTime()
         )),
       }))
+    const previewItems = days.flatMap(day => day.items)
     return {
       key,
+      count,
+      previewImages: preview_image_urls ?? previewItems.flatMap(item => item.image_url ? [item.image_url] : []).slice(0, 5),
       label: language === 'en'
         ? new Date(Number(year), Number(monthNumber) - 1, 1).toLocaleString('en', { month: 'long', year: 'numeric' })
         : `${year}年${Number(monthNumber)}月`,
-      items: days.flatMap((day) => day.items),
+      items: previewItems,
       days,
     }
   })
 }
 
+function shanghaiDateKey(date: Date) {
+  return new Date(date.getTime() + 8 * 3600_000).toISOString().slice(0, 10)
+}
+
 function monthKeyForDate(date: Date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+  return shanghaiDateKey(date).slice(0, 7)
 }
 
 function chunkIntoRows<T>(items: T[], size: number) {
@@ -423,20 +440,16 @@ function chunkIntoRows<T>(items: T[], size: number) {
 }
 
 function formatMonthDay(value: string) {
-  const d = new Date(value)
-  return `${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`
+  return shanghaiDateKey(new Date(value)).slice(5).replace('-', '.')
 }
 
 function formatMonthName(value: string) {
-  return `${new Date(value).getMonth() + 1} 月`
+  return `${Number(formatArchiveMonth(value).month)} 月`
 }
 
 function formatArchiveMonth(value: string) {
-  const date = new Date(value)
-  return {
-    year: String(date.getFullYear()),
-    month: String(date.getMonth() + 1).padStart(2, '0'),
-  }
+  const [year, month] = monthKeyForDate(new Date(value)).split('-')
+  return { year, month }
 }
 
 function currentMonthKey() {

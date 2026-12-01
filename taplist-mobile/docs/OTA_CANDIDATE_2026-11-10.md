@@ -1,5 +1,7 @@
 # Taplist iOS OTA publication and acceptance — 2026-11-10
 
+**后续采集 OTA（2026-11-22 用户确认，11/26 补录）：** 用户已确认新版 OTA 发布；ECS 已收到正式 consumer_open、search_completed 及详情/Feed 事件。本次新的 EAS group ID 未提供，不使用下方 11/11 ID 代替。主要链路核验与待验证事件见 [每日访问收口](../../services/consumer-intelligence/DAILY_VISITS.md#2026-11-26-对话收口依据-1122-核验不是今日实时检查)。下方为 11/10–11/11 的历史发布记录。
+
 Status: **published to production / iOS; user acceptance confirmed**. 用户已确认 OTA 后使用正常；这不等于下方每项分析对账均已重新执行。 This channel reaches compatible production installations, not just the operator's phone. The original preparation record below is retained; the latest publication is recorded here.
 
 ## Latest publication — 2026-11-11 (user-provided EAS output)

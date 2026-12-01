@@ -71,7 +71,7 @@ export function DrinkRecordSuccessSheet({ result, insights, insightsLoading, dri
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.42)' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.42)' },
   sheet: { minHeight: 350, borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.panelElevated, paddingHorizontal: spacing.lg, paddingTop: 86, alignItems: 'center' },
   sheetCompact: { minHeight: 314, paddingTop: 72 },
   artSlot: { position: 'absolute', top: -55, left: 0, right: 0, height: 132, alignItems: 'center' },

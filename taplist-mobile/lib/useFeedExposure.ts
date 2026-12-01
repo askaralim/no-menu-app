@@ -4,8 +4,9 @@ import { AppState, Dimensions, View } from 'react-native'
 import type { FeedResult } from '@/lib/api/beerFeed'
 import { recordFeedEvent } from '@/lib/intelligenceAnalytics'
 
+type ViewInstance = React.ComponentRef<typeof View>
 type Rect = { x: number; y: number; width: number; height: number }
-const measure = (view: View) => new Promise<Rect>((resolve) => {
+const measure = (view: ViewInstance) => new Promise<Rect>((resolve) => {
   view.measureInWindow((x, y, width, height) => resolve({ x, y, width, height }))
 })
 const intersection = (a: Rect, b: Rect): Rect => ({
@@ -17,8 +18,8 @@ const intersection = (a: Rect, b: Rect): Rect => ({
 // Measure the actual card area against BOTH axes of its clipped viewport.
 // FlatList's axis-only viewability is insufficient for a rail in a home scroll.
 export function useFeedExposure(result: FeedResult | undefined, active: boolean, top: number, bottom: number, stickyHeaderHeight = 0) {
-  const viewport = useRef<View>(null)
-  const cards = useRef(new Map<string, View>())
+  const viewport = useRef<ViewInstance>(null)
+  const cards = useRef(new Map<string, ViewInstance>())
   const since = useRef(new Map<string, number>())
   const emitted = useRef(new Set<string>())
   const shown = useRef(false)
@@ -81,7 +82,7 @@ export function useFeedExposure(result: FeedResult | undefined, active: boolean,
     return () => { disposed = true; clearInterval(timer); appState.remove(); invalidate() }
   }, [active, result, top, bottom, stickyHeaderHeight])
 
-  return { viewport, invalidate, register: (id: string, view: View | null) => {
+  return { viewport, invalidate, register: (id: string, view: ViewInstance | null) => {
     if (view) cards.current.set(id, view)
     else { cards.current.delete(id); since.current.delete(id) }
   } }

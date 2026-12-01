@@ -1,6 +1,8 @@
 # No Menu Consumer — TestFlight and ASC handoff
 
-> Current live release: `1.3.2` build `48`, approved and confirmed available on the App Store on 2026-09-03. Canonical release record: [APP_STORE_CONNECT_1.3.2.md](./APP_STORE_CONNECT_1.3.2.md).
+> **2026-11-30:** TestFlight testing passed and iOS `1.4.0` was approved and released on the App Store. See the [1.4.0 release record](./APP_STORE_CONNECT_1.4.0.md).
+
+> Previous release: `1.3.2` build `48`, approved and confirmed available on the App Store on 2026-09-03. Canonical release record: [APP_STORE_CONNECT_1.3.2.md](./APP_STORE_CONNECT_1.3.2.md).
 
 Consumer app in `taplist-mobile/`. POS staff app is `mobile/` — **separate** bundle, App Store Connect app, and EAS Expo project.
 

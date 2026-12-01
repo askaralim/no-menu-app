@@ -1,5 +1,4 @@
-import { useIsFocused } from '@react-navigation/native'
-import { router, type Href } from 'expo-router'
+import { router, useIsFocused, type Href } from 'expo-router'
 import { useEffect, useRef, useState, type MutableRefObject } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -30,7 +29,7 @@ export function HomeBeerFeed({ city, refreshVersion = 0, suspended = false, scro
   const result = hasPersonal ? personal.data : showLatest ? latest.data : undefined
   const mode = hasPersonal ? 'for_you' : 'latest'
   const exposure = useFeedExposure(result, focused && !suspended && !explanationOpen, insets.top, insets.bottom + 56)
-  const rail = useRef<ScrollView>(null)
+  const rail = useRef<React.ComponentRef<typeof ScrollView>>(null)
   const lastContext = useRef('')
   const refreshSeen = useRef(refreshVersion)
   const atEnd = useRef(false)

@@ -91,7 +91,7 @@ export default function ProductDetailScreen() {
                     <Pressable
                       accessibilityRole="link"
                       accessibilityLabel={tr(language, `查看${breweryName}酒厂`, `View ${breweryName}`)}
-                      onPress={() => router.push(`/brewery/${encodeURIComponent(breweryKey)}` as Href)}
+                      onPress={() => router.push({ pathname: '/brewery/[name]', params: { name: breweryKey, label: breweryName } })}
                       style={({ pressed }) => [styles.breweryButton, pressed && styles.pressed]}>
                       <Text style={styles.breweryButtonText}>{breweryName}</Text>
                       <FontAwesome name="angle-right" size={16} color={palette.tungsten} />
@@ -159,8 +159,8 @@ const styles = StyleSheet.create({
   muted: { ...typography.body, color: palette.muted },
   title: { ...typography.displayL, color: palette.text, fontSize: 42, lineHeight: 49 },
   breweryRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
-  breweryButton: { minHeight: 38, borderRadius: 9, borderWidth: 1, borderColor: 'rgba(198,168,117,0.34)', backgroundColor: 'rgba(211,154,69,0.08)', paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  breweryButtonText: { ...typography.title, color: palette.tungsten, fontSize: 16, lineHeight: 22 },
+  breweryButton: { maxWidth: '100%', paddingVertical: spacing.xs, minHeight: 38, borderRadius: 9, borderWidth: 1, borderColor: 'rgba(198,168,117,0.34)', backgroundColor: 'rgba(211,154,69,0.08)', paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  breweryButtonText: { ...typography.title, flexShrink: 1, color: palette.tungsten, fontSize: 16, lineHeight: 22 },
   collabBreweries: { ...typography.title, color: palette.muted, fontSize: 16, lineHeight: 22 },
   description: { ...typography.body, color: palette.muted, marginTop: spacing.lg },
   metadata: { flexDirection: 'row', flexWrap: 'wrap', borderTopWidth: 1, borderBottomWidth: 1, borderColor: palette.hairline, marginTop: spacing.xl },

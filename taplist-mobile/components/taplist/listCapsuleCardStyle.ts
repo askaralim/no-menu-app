@@ -25,7 +25,7 @@ export const listCapsuleCardStyles = StyleSheet.create({
     elevation: 2,
   },
   borderOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     borderRadius: BEER_CARD_RADIUS,
     borderWidth: 1,
     borderColor: BEER_CARD_BORDER,
@@ -49,7 +49,7 @@ export const listCapsuleCardStyles = StyleSheet.create({
     ...artworkCornerRadius,
   },
   artwork: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   artworkSpacer: {
     width: BEER_CARD_ARTWORK_WIDTH,

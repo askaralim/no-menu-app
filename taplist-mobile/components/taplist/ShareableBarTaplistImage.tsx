@@ -1,6 +1,6 @@
 import { forwardRef, useImperativeHandle, useRef } from 'react'
 import { Image, StyleSheet, Text, View } from 'react-native'
-import ViewShot from 'react-native-view-shot'
+import ViewShot, { type ViewShotRef } from 'react-native-view-shot'
 
 import { BeerArtwork } from '@/components/taplist/BeerArtwork'
 import { palette, spacing, typography } from '@/constants/design'
@@ -22,7 +22,7 @@ export const ShareableBarTaplistImage = forwardRef<
   ShareableBarTaplistImageHandle,
   ShareableBarTaplistImageProps
 >(function ShareableBarTaplistImage({ tenant, drinks }, ref) {
-  const shotRef = useRef<ViewShot>(null)
+  const shotRef = useRef<ViewShotRef>(null)
   const { language, localized } = useLanguage()
   const title = localized(tenant.display_name || tenant.name, tenant.display_name_en)
   const generatedAtLabel = formatGeneratedAt(new Date())

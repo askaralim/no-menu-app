@@ -193,3 +193,9 @@ export function sortPublicBarsByMenuUpdated(bars: PublicBarRow[]): PublicBarRow[
     return tb - ta
   })
 }
+
+export function shanghaiDate(value: string | number) {
+  const instant = new Date(value).getTime()
+  if (!Number.isFinite(instant)) return ''
+  return new Date(instant + 8 * 60 * 60 * 1000).toISOString().slice(0, 10)
+}

@@ -52,6 +52,18 @@ export async function lightMyDrink(drinkId: string) {
   return data as LightDrinkResult
 }
 
+export type DrinkHistoryMonth = { month_key: string; drink_count: number; preview_image_urls?: string[] }
+
+export async function getMyDrinkHistoryMonths() {
+  const client = getTaplistSupabase()
+  let { data, error } = await client.rpc('get_my_drink_history_months_v2')
+  if (error && (error.code === 'PGRST202' || error.code === '42883')) {
+    ;({ data, error } = await client.rpc('get_my_drink_history_months'))
+  }
+  if (error) throw error
+  return data as DrinkHistoryMonth[]
+}
+
 export async function getMyDrinkHistory(cursor?: string | null, limit = 60) {
   const client = getTaplistSupabase()
   let { data, error } = await client.rpc('get_my_drink_history_i18n', {
@@ -110,13 +122,6 @@ export async function getMyDrinkInsights(at?: string) {
   const businessDayStart = new Date(insights.tonight.business_day_start).getTime()
   const monthStart = new Date(insights.month.month_start).getTime()
   const monthEnd = new Date(insights.month.month_end).getTime()
-  const normalizedStyleCounts = [...monthDrinks.reduce((counts, drink) => {
-    const style = normalizeBeerStyle(drink.beer_style)
-    counts.set(style, (counts.get(style) ?? 0) + 1)
-    return counts
-  }, new Map<string, number>())]
-    .map(([style, count]) => ({ style, count }))
-    .sort((a, b) => b.count - a.count || a.style.localeCompare(b.style, 'zh-CN'))
 
   return {
     ...insights,
@@ -138,7 +143,6 @@ export async function getMyDrinkInsights(at?: string) {
       ...insights.month,
       drink_count: insights.month.drink_count ?? monthDrinks.length,
       bar_count: insights.month.activity_bar_count ?? insights.month.bar_count,
-      style_counts: normalizedStyleCounts,
       drinks: monthDrinks.map((drink) => ({
         ...drink,
         name_en: historyByLightId.get(drink.light_id)?.name_en ?? null,
@@ -157,22 +161,14 @@ export async function getMyDrinkInsights(at?: string) {
   } satisfies MyDrinkInsights
 }
 
-export function normalizeBeerStyle(value: string | null) {
-  const style = value?.trim() ?? ''
-  const normalized = style.toLocaleLowerCase()
-
-  if (!normalized || normalized === '其他') return '其他'
-  if (/(ipa|印度淡色|西海岸|新英格兰|浑浊|ddh)/i.test(normalized)) return 'IPA'
-  if (/(酸|sour|gose|古斯|柏林酸)/i.test(normalized)) return '酸啤'
-  if (/(拉格|lager|pils|皮尔森|博克|helles)/i.test(normalized)) return '拉格'
-  if (/(小麦|白啤|wheat|weizen|witbier)/i.test(normalized)) return '小麦'
-  if (/(世涛|波特|stout|porter)/i.test(normalized)) return '世涛 / 波特'
-  if (/(赛松|农舍|saison|farmhouse)/i.test(normalized)) return '赛松 / 农舍'
-  if (/(比利时|修道院|三料|四料|belgian|tripel|dubbel|quadrupel)/i.test(normalized)) return '比利时艾尔'
-  if (/(西打|苹果酒|cider)/i.test(normalized)) return '西打'
-  if (/(蜂蜜酒|mead)/i.test(normalized)) return '蜂蜜酒'
-  if (/(淡色艾尔|金色艾尔|琥珀艾尔|pale ale|amber ale|golden ale)/i.test(normalized)) return '艾尔'
-  return '其他'
+export async function updateMyDrinkVenueDate(lightId: string, tenantId: string, date: string) {
+  const { data, error } = await getTaplistSupabase().rpc('update_my_drink_venue_date', {
+    p_light_id: lightId,
+    p_tenant_id: tenantId,
+    p_first_drank_on: date,
+  })
+  if (error) throw error
+  if (data?.ok !== true) throw new Error(data?.code || 'DATE_UPDATE_FAILED')
 }
 
 export async function removeMyDrinkVenue(lightId: string, tenantId: string) {

@@ -5,13 +5,15 @@ import { useRef, useState } from 'react'
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { VenueDatePicker } from '@/components/taplist/VenueDatePicker'
 import { CachedImage } from '@/components/taplist/CachedImage'
 import { defaultBeerArtwork } from '@/components/taplist/defaultBeerArtwork'
 import { ShareableDrinkHistoryImage, type ShareableDrinkHistoryImageHandle } from '@/components/taplist/ShareableDrinkHistoryImage'
 import { ShareImagePreviewModal } from '@/components/taplist/ShareImagePreviewModal'
 import { palette, spacing, typography } from '@/constants/design'
 import { trackEvent } from '@/lib/analytics'
-import { getMyDrinkHistoryItem, removeMyDrinkVenue, unlightMyDrink } from '@/lib/api/drinkLog'
+import { getMyDrinkHistoryItem, removeMyDrinkVenue, unlightMyDrink, updateMyDrinkVenueDate } from '@/lib/api/drinkLog'
+import { shanghaiDate } from '@/lib/formatTaplist'
 import { localizedCompactOrigin, tr, useLanguage } from '@/lib/i18n'
 import { localizeBeerStyle } from '@/lib/styleLocalization'
 
@@ -24,6 +26,7 @@ export default function DrinkLogDetailScreen() {
   const shareRef = useRef<ShareableDrinkHistoryImageHandle>(null)
   const [previewUri, setPreviewUri] = useState<string | null>(null)
   const [sharing, setSharing] = useState(false)
+  const [editingVenue, setEditingVenue] = useState<string | null>(null)
   const historyQuery = useQuery({
     queryKey: ['drink-log', 'history-item', lightId],
     queryFn: () => getMyDrinkHistoryItem(lightId),
@@ -46,6 +49,14 @@ export default function DrinkLogDetailScreen() {
       void refreshAndLeaveIfEmpty(false)
     },
   })
+
+  const updateDate = useMutation({
+    mutationFn: ({ tenantId, date }: { tenantId: string; date: string }) =>
+      updateMyDrinkVenueDate(lightId, tenantId, date),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['drink-log'] }),
+    onError: () => Alert.alert(tr(language, '修改日期失败，请重试', 'Could not update the date. Please try again.')),
+  })
+  const busy = removeVenue.isPending || unlight.isPending || updateDate.isPending
 
   const confirmUnlight = () => Alert.alert(tr(language, '删除整款 TAP 记录？', 'Delete this entire TAP record?'), tr(language, '这款酒在所有酒吧的记录都会被删除。', 'This beer will be removed from every bar in your history.'), [
     { text: tr(language, '取消', 'Cancel'), style: 'cancel' },
@@ -127,12 +138,26 @@ export default function DrinkLogDetailScreen() {
               {item.venues.map((venue) => (
                 <View key={venue.tenant_id} style={styles.venueRow}>
                   <View style={styles.venueCopy}>
-                    <Text style={styles.venueDate}>{formatDate(venue.first_drank_at)}</Text>
+                    <Pressable accessibilityRole="button" disabled={busy} onPress={() => setEditingVenue(venue.tenant_id)}>
+                      <Text style={styles.venueDate}>{shanghaiDate(venue.first_drank_at).replace(/-/g, '.')}  <Text style={styles.shareActionText}>{tr(language, '修改日期', 'Edit date')}</Text></Text>
+                    </Pressable>
+                    {editingVenue === venue.tenant_id && (
+                      <VenueDatePicker
+                        date={shanghaiDate(venue.first_drank_at)}
+                        today={shanghaiDate(Date.now())}
+                        language={language}
+                        onClose={() => setEditingVenue(null)}
+                        onSave={(date) => {
+                          setEditingVenue(null)
+                          if (date !== shanghaiDate(venue.first_drank_at)) updateDate.mutate({ tenantId: venue.tenant_id, date })
+                        }}
+                      />
+                    )}
                     <Text style={styles.venueName}>{localized(venue.tenant_name, venue.tenant_name_en)}</Text>
                     <Text numberOfLines={1} style={styles.venueMeta}>{formatVenueLocation(venue, language)}</Text>
                   </View>
                   <Pressable
-                    disabled={removeVenue.isPending}
+                    disabled={busy}
                     accessibilityRole="button"
                     accessibilityLabel={tr(language, `移除${venue.tenant_name}记录`, `Remove ${localized(venue.tenant_name, venue.tenant_name_en)} record`)}
                     style={({ pressed }) => [styles.removeVenueButton, pressed && styles.pressed]}
@@ -147,7 +172,7 @@ export default function DrinkLogDetailScreen() {
             </View>
 
             <Pressable
-              disabled={unlight.isPending}
+              disabled={busy}
               accessibilityRole="button"
               accessibilityLabel={tr(language, '删除整款 TAP 记录', 'Delete entire TAP record')}
               onPress={confirmUnlight}
@@ -184,7 +209,6 @@ function formatVenueLocation(venue: { city: string | null; city_label: string | 
   return [city, venue.district, venue.address].filter(Boolean).join(' · ')
 }
 
-function formatDate(value: string) { const d = new Date(value); return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}` }
 
 function localizeCity(city: string) {
   const labels: Record<string, string> = {

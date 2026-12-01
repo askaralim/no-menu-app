@@ -1,7 +1,7 @@
 import FontAwesome from '@expo/vector-icons/FontAwesome'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useQuery } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -10,14 +10,10 @@ import { ShareableDrinkLogImage, type ShareableDrinkLogImageHandle } from '@/com
 import { ShareImagePreviewModal } from '@/components/taplist/ShareImagePreviewModal'
 import { palette, spacing, typography } from '@/constants/design'
 import { getMyConsumerProfile } from '@/lib/api/consumerProfile'
-import { getMyDrinkInsights, normalizeBeerStyle } from '@/lib/api/drinkLog'
+import { getMyDrinkInsights } from '@/lib/api/drinkLog'
 import { tr, useLanguage } from '@/lib/i18n'
 import { localizeBeerStyle } from '@/lib/styleLocalization'
-
-const STYLE_CATEGORY_EN: Record<string, string> = {
-  IPA: 'IPA', 酸啤: 'Sour', 拉格: 'Lager', 小麦: 'Wheat', '世涛 / 波特': 'Stout / Porter',
-  '赛松 / 农舍': 'Saison / Farmhouse', 比利时艾尔: 'Belgian Ale', 西打: 'Cider', 蜂蜜酒: 'Mead', 艾尔: 'Ale', 其他: 'Other',
-}
+import { groupReportDrinks } from '@/lib/report-style-groups'
 
 export default function TapReportScreen() {
   const { language, localized } = useLanguage()
@@ -26,7 +22,7 @@ export default function TapReportScreen() {
   const shareRef = useRef<ShareableDrinkLogImageHandle>(null)
   const [previewUri, setPreviewUri] = useState<string | null>(null)
   const [sharing, setSharing] = useState(false)
-  const [selectedStyle, setSelectedStyle] = useState('全部')
+  const [selectedStyle, setSelectedStyle] = useState('all')
   const monthReference = parseMonthReference(monthParam)
   const insightsQuery = useQuery({
     queryKey: ['drink-log', 'insights', monthReference ?? 'current'],
@@ -34,10 +30,9 @@ export default function TapReportScreen() {
   })
   const profileQuery = useQuery({ queryKey: ['consumer-profile'], queryFn: getMyConsumerProfile })
   const month = insightsQuery.data?.month
-  const styleFilters = month?.style_counts.filter((item) => item.style !== '其他') ?? []
-  const visibleDrinks = month?.drinks.filter((drink) => (
-    selectedStyle === '全部' || normalizeBeerStyle(drink.beer_style) === selectedStyle
-  )) ?? []
+  const { all, filters } = useMemo(() => groupReportDrinks(month?.drinks ?? []), [month?.drinks])
+  const activeFilter = filters.find((filter) => filter.id === selectedStyle)
+  const visibleDrinks = activeFilter?.drinks ?? all
 
   const generateShare = async () => {
     if (!month?.drink_count || sharing) return
@@ -79,23 +74,23 @@ export default function TapReportScreen() {
                 <Text style={styles.sectionTitle}>{tr(language, '当月喝过', 'Tried this month')}</Text>
                 <Text style={styles.sectionMeta}>{tr(language, `${visibleDrinks.length} 款`, `${visibleDrinks.length} beers`)}</Text>
               </View>
-              {styleFilters.length ? (
+              {filters.length ? (
                 <ScrollView
                   horizontal
                   contentContainerStyle={styles.filters}
                   showsHorizontalScrollIndicator={false}
                   style={styles.filterScroll}>
-                  {[{ style: '全部', count: month.drinks.length }, ...styleFilters].map((item) => {
-                    const selected = selectedStyle === item.style
+                  {[{ id: 'all', zh: '全部', en: 'All', drinks: all }, ...filters].map((item) => {
+                    const selected = (activeFilter?.id ?? 'all') === item.id
                     return (
                       <Pressable
                         accessibilityRole="button"
                         accessibilityState={{ selected }}
-                        key={item.style}
-                        onPress={() => setSelectedStyle(item.style)}
+                        key={item.id}
+                        onPress={() => setSelectedStyle(item.id)}
                         style={({ pressed }) => [styles.filterChip, selected && styles.filterChipSelected, pressed && styles.pressed]}>
-                        <Text style={[styles.filterLabel, selected && styles.filterLabelSelected]}>{item.style === '全部' ? tr(language, '全部', 'All') : language === 'en' ? STYLE_CATEGORY_EN[item.style] ?? item.style : item.style}</Text>
-                        <Text style={[styles.filterCount, selected && styles.filterCountSelected]}>{item.count}</Text>
+                        <Text style={[styles.filterLabel, selected && styles.filterLabelSelected]}>{tr(language, item.zh, item.en)}</Text>
+                        <Text style={[styles.filterCount, selected && styles.filterCountSelected]}>{item.drinks.length}</Text>
                       </Pressable>
                     )
                   })}

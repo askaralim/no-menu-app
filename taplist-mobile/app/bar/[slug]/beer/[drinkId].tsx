@@ -235,23 +235,6 @@ export default function BeerDetailScreen() {
               <View style={styles.titleRow}>
                 <View style={styles.titleCopy}>
                   <Text style={styles.title}>{localized(drink.name, drink.name_en)}</Text>
-                  {primaryBrewery || collabBreweries.length > 0 ? (
-                    <View style={styles.breweryRow}>
-                      {primaryBrewery ? (
-                        <Pressable
-                          accessibilityRole="link"
-                          accessibilityLabel={tr(language, `查看${primaryBrewery}酒厂`, `View ${primaryBrewery}`)}
-                          onPress={() => router.push(`/brewery/${encodeURIComponent(primaryBreweryKey || primaryBrewery)}` as Href)}
-                          style={({ pressed }) => [styles.breweryButton, pressed && styles.breweryButtonPressed]}>
-                          <Text style={styles.breweryButtonText}>{primaryBrewery}</Text>
-                          <FontAwesome name="angle-right" size={16} color={palette.tungsten} />
-                        </Pressable>
-                      ) : null}
-                      {collabBreweries.length > 0 ? (
-                        <Text style={styles.collabBreweries}>× {collabBreweries.join(' × ')}</Text>
-                      ) : null}
-                    </View>
-                  ) : null}
                 </View>
                 {confirmed ? (
                   <View style={styles.detailActions}>
@@ -277,6 +260,24 @@ export default function BeerDetailScreen() {
                   </View>
                 ) : null}
               </View>
+
+              {primaryBrewery || collabBreweries.length > 0 ? (
+                <View style={styles.breweryRow}>
+                  {primaryBrewery ? (
+                    <Pressable
+                      accessibilityRole="link"
+                      accessibilityLabel={tr(language, `查看${primaryBrewery}酒厂`, `View ${primaryBrewery}`)}
+                      onPress={() => router.push({ pathname: '/brewery/[name]', params: { name: primaryBreweryKey || primaryBrewery, label: primaryBrewery } })}
+                      style={({ pressed }) => [styles.breweryButton, pressed && styles.breweryButtonPressed]}>
+                      <Text style={styles.breweryButtonText}>{primaryBrewery}</Text>
+                      <FontAwesome name="angle-right" size={16} color={palette.tungsten} />
+                    </Pressable>
+                  ) : null}
+                  {collabBreweries.length > 0 ? (
+                    <Text style={styles.collabBreweries}>× {collabBreweries.join(' × ')}</Text>
+                  ) : null}
+                </View>
+              ) : null}
 
               <DrinkLightFeedback controller={drinkLightController} />
 
@@ -499,7 +500,7 @@ const styles = StyleSheet.create({
     top: 0,
   },
   saveOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: 20,
     alignItems: 'center',
     justifyContent: 'center',
@@ -578,6 +579,8 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   breweryButton: {
+    maxWidth: '100%',
+    paddingVertical: spacing.xs,
     minHeight: 38,
     borderRadius: 9,
     borderWidth: 1,
@@ -592,6 +595,7 @@ const styles = StyleSheet.create({
     opacity: 0.72,
   },
   breweryButtonText: {
+    flexShrink: 1,
     ...typography.title,
     color: palette.tungsten,
     fontSize: 16,

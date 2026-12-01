@@ -337,34 +337,82 @@ export function setIntelligenceCities(cities: { source_city: string; city_code: 
 export function setIntelligenceCity(city: string | null) { selectedCity = city }
 const cityCode = (city: unknown) => typeof city === 'string' ? cityDirectory.get(city) || null : null
 
+export function recordCityChanged(fromCity: unknown, toCity: unknown) {
+  const to = cityCode(toCity)
+  if (to && fromCity !== toCity) enqueue({ event_name: 'city_changed', source: 'city_picker', selected_city_code: to,
+    from_city_code: cityCode(fromCity), to_city_code: to })
+}
+
 type Navigation = { name: string; ids: Record<string, string>; source: string; at: number }
 let pendingNavigation: Navigation[] = []
 const validIds = (properties: Payload) => Object.fromEntries(Object.entries(properties).filter(([, value]) => isUUID(value))) as Record<string, string>
+
+type SearchContext = { city: string; city_code?: string; requestId?: string }
+type SearchStage = 'discovery' | 'query' | 'pagination'
+type SearchIntent = 'bar' | 'beer' | 'brewery' | 'style' | 'brewery_style'
+
+function searchContextFields(search: SearchContext) {
+  const code = search.city_code
+  return {
+    selected_city_code: code && code.length <= 64 && /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(code) ? code : cityCode(search.city),
+    ...(isUUID(search.requestId) ? { search_id: search.requestId } : {}),
+  }
+}
+
+export function recordSearchCompleted(
+  context: SearchContext, filter: 'text' | 'style' | 'brewery', count: number, intent?: SearchIntent,
+) {
+  enqueue({ event_name: 'consumer_action', action: 'search_completed', search: {
+    ...searchContextFields(context), source: filter === 'brewery' ? 'brewery_directory' : 'search',
+    filter_type: filter, result_count: count, ...(intent ? { intent } : {}),
+  } })
+}
+
+export function recordSearchFailure(city: string, stage: SearchStage) {
+  enqueue({ event_name: 'search_failed', source: 'search', selected_city_code: cityCode(city), stage })
+}
+
+export function recordSearchResultOpened(
+  type: 'beer' | 'bar' | 'brewery',
+  position: number | undefined,
+  context: SearchContext,
+  properties: Payload = {},
+  source: 'search_result' | 'search_alternate' | 'brewery_directory' = 'search_result',
+) {
+  const alternate = source === 'search_alternate'
+  if (alternate ? position !== undefined || type === 'beer' : position == null || !Number.isInteger(position) || position < 1) return
+  const ids = type === 'bar' ? validIds({ tenant_id: properties.tenant_id })
+    : type === 'brewery' ? validIds({ company_id: properties.company_id })
+    : validIds({ product_id: properties.product_id, source_drink_id: properties.source_drink_id })
+  if ((!alternate && type === 'bar' && !ids.tenant_id) || (type === 'beer' && !ids.product_id && !ids.source_drink_id)) return
+  const queued = enqueue({
+    event_name: 'search_result_opened', source, ...searchContextFields(context),
+    result: { type, ...ids }, ...(position === undefined ? {} : { display_position: position }),
+  })
+  if (queued && !alternate && (type === 'bar' || type === 'beer')) rememberNavigation(type === 'bar' ? 'bar_opened' : 'beer_opened', ids, source)
+}
+
+function rememberNavigation(name: string, ids: Record<string, string>, source: string) {
+  const at = Date.now()
+  pendingNavigation = [...pendingNavigation.filter(nav => at - nav.at < 30_000), { name, ids, source, at }].slice(-10)
+}
 
 // Existing PostHog click sites supply navigation context. Detail pages emit the
 // first-party opened event only after the resource actually loads.
 export function observeIntelligenceClick(name: string, properties: Payload) {
   if (!consent) return
   touchIntelligenceSession()
-  if (name === 'search_completed') { recordConsumerAction('search_completed'); return }
   if (name === 'drink_light_succeeded') { recordConsumerAction('tap_succeeded', properties); return }
   const source = typeof properties.source === 'string' ? properties.source : 'direct'
   const ids = validIds({ tenant_id: properties.tenant_id, product_id: properties.product_id,
     source_drink_id: properties.drink_id, activity_id: properties.event_id })
   if (['beer_opened', 'bar_opened', 'event_opened'].includes(name)) {
-    pendingNavigation = [...pendingNavigation.filter((nav) => Date.now() - nav.at < 30_000), { name: name === 'event_opened' ? 'activity_opened' : name, ids, source, at: Date.now() }].slice(-10)
-    if (name === 'beer_opened' && source === 'search_result' && Number.isInteger(properties.display_position)
-      && (ids.product_id || ids.source_drink_id)) {
-      enqueue({ event_name: 'search_result_opened', source, selected_city_code: cityCode(selectedCity),
-        result: { type: 'beer', ...ids }, display_position: properties.display_position })
-    }
+    rememberNavigation(name === 'event_opened' ? 'activity_opened' : name, ids, source)
   } else if (name === 'apple_maps_opened' && isUUID(properties.destination_tenant_id || properties.tenant_id)) {
     enqueue({ event_name: 'map_navigation_clicked', source, selected_city_code: cityCode(selectedCity),
       tenant_id: properties.destination_tenant_id || properties.tenant_id, provider: 'apple_maps' })
   } else if (name === 'city_changed') {
-    const to = cityCode(properties.to_city)
-    if (to) enqueue({ event_name: 'city_changed', source: 'city_picker', selected_city_code: to,
-      from_city_code: cityCode(properties.from_city), to_city_code: to })
+    recordCityChanged(properties.from_city, properties.to_city)
   }
 }
 

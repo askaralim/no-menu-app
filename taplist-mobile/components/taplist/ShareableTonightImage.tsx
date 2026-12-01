@@ -1,6 +1,6 @@
 import { forwardRef, useImperativeHandle, useRef } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import ViewShot from 'react-native-view-shot'
+import ViewShot, { type ViewShotRef } from 'react-native-view-shot'
 
 import { CachedImage } from '@/components/taplist/CachedImage'
 import { palette, spacing, typography } from '@/constants/design'
@@ -13,7 +13,7 @@ export const ShareableTonightImage = forwardRef<
   ShareableTonightImageHandle,
   { tonight: MyDrinkInsights['tonight']; username: string }
 >(function ShareableTonightImage({ tonight, username }, ref) {
-  const shotRef = useRef<ViewShot>(null)
+  const shotRef = useRef<ViewShotRef>(null)
   const { language, localized } = useLanguage()
   const drinks = tonight.drinks.slice(0, 9)
   const columns = drinks.length === 1 ? 1 : drinks.length <= 4 ? 2 : 3

@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
     backgroundColor: palette.panelElevated,
   },
   railBorderOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     borderRadius: RAIL_CARD_RADIUS,
     borderWidth: 1,
     borderColor: RAIL_CARD_IMAGE_BORDER,
