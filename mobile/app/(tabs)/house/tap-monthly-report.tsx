@@ -1,346 +1,1354 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react'
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { HouseSubheader } from '../../../components/house/HouseSubheader'
-import { Screen, SegmentedControl } from '../../../components/ui'
+import { Ionicons } from '@expo/vector-icons'
+import { useRouter } from 'expo-router'
 import { useAuth } from '../../../lib/authProvider'
 import {
-  getTapMonthlyDetail, getTapMonthlyReport, type TapMonthlyCycle, type TapMonthlyEvent,
-  type TapMonthlyReport, type TapMonthlyView,
+  getTapMonthlyReport,
+  type TapMonthlyReport,
 } from '../../../lib/tapLifecycleApi'
 import {
-  availableReportMonths, defaultMonthlyFilters, lastCompletedMonth, monthlyCycles,
-  reportDateTime, reportDuration, reportMonthLabel, shanghaiMonth, tapForMonthlyView,
-  type TapMonthlyFilters,
+  availableReportMonths,
+  completeMonthlyCycles,
+  completedMonthlyStats,
+  cycleDateRangeText,
+  cycleTapTrajectory,
+  endOperationLabel,
+  isCompletedReportMonth,
+  lastCompletedMonth,
+  monthlyReportExplanation,
+  monthlyDrinkStats,
+  monthlyStyleComparisons,
+  reportDuration,
+  reportDateTime,
+  reportMonthLabel,
+  shanghaiMonth,
+  sortMonthlyCycles,
+  sortMonthlyStyleGroups,
+  splitDurationParts,
+  styleChartDurationScale,
+  type CompleteMonthlyCycle,
+  type MonthlyCycleSort,
+  type MonthlyStyleGroupSummary,
+  type MonthlyStyleSort,
 } from '../../../lib/tapMonthlyReport'
-import { RADIUS, SPACING, THEME } from '../../../lib/theme'
+import { setMonthlyCycleDetailContext } from '../../../lib/tapMonthlyReportStore'
+import { BeerArtworkImage } from '../../../components/taplist/BeerArtworkImage'
+import { HouseSubheader } from '../../../components/house/HouseSubheader'
+import { RADIUS, THEME } from '../../../lib/theme'
 
-const views: { key: TapMonthlyView; label: string }[] = [
-  { key: 'ended', label: '本月结束' }, { key: 'started', label: '本月开始' },
-  { key: 'month_end', label: '月末在枪' },
-]
-const completeness: { key: TapMonthlyFilters['completeness']; label: string }[] = [
-  { key: 'all', label: '全部' }, { key: 'complete', label: '起止完整' }, { key: 'incomplete', label: '起点不完整' },
-]
-const reasons: Record<string, string> = { replace: '替换', sold_out: '售罄', clear: '清空', archive: '归档' }
-const actions: Record<string, string> = {
-  assign: '上枪', replace: '替换', sold_out: '售罄', clear: '清空', archive: '归档',
-  reactivate: '恢复在售', keg_change: '记录换桶', move: '移枪', swap: '换位', baseline: '首次记录已在枪',
-}
-const tapLabel = (tap: number | null) => tap == null ? '枪位未记录' : `#${tap}`
+const PAGE_PAD = 16
+const CARD_PAD = 16
+const SECTION_GAP = 24
+const HEADING_GAP = 12
+const LINE_GAP = 5
+const ART_SIZE = 48
+const ART_GAP = 12
 
-function Button({ label, onPress, selected }: { label: string; onPress: () => void; selected?: boolean }) {
-  return <Pressable accessibilityRole="button" accessibilityState={selected === undefined ? undefined : { selected }}
-    onPress={onPress} style={[styles.button, selected && styles.selected]}>
-    <Text style={styles.action}>{label}</Text>
-  </Pressable>
-}
+const SURFACE_LIFTED = '#131311'
+const ART_FRAME_BG = '#181815'
 
-function Sheet({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
-  return <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
-    <SafeAreaView style={styles.sheet}>
-      <View style={styles.line}><Text style={styles.sectionTitle}>{title}</Text><Button label="关闭" onPress={close} /></View>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetContent}>{children}</ScrollView>
-    </SafeAreaView>
-  </Modal>
+const REPORT_EXPLANATION_PARAGRAPHS = monthlyReportExplanation
+
+function shortMonthNum(month: string): string {
+  const num = Number(month.split('-')[1])
+  return Number.isFinite(num) ? `${num} 月` : reportMonthLabel(month)
 }
 
-function CycleRow({ cycle, view, open }: { cycle: TapMonthlyCycle; view: TapMonthlyView; open: () => void }) {
-  const elapsed = cycle.status === 'month_end'
-  const seconds = elapsed ? cycle.elapsed_at_month_end_seconds : cycle.completed_duration_seconds
-  const timestamp = view === 'started' ? cycle.started_at : view === 'ended' ? cycle.ended_at : null
-  return <Pressable accessibilityRole="button" onPress={open} style={[styles.line, styles.cycle]}>
-    <View style={styles.grow}>
-      <Text style={styles.body}>{cycle.drink_name || '未命名酒款'}</Text>
-      <Text style={styles.muted}>{tapLabel(tapForMonthlyView(cycle, view))} · {cycle.raw_style || '风格未记录'}</Text>
-      {timestamp && <Text style={styles.muted}>{reportDateTime(timestamp)}</Text>}
-    </View>
-    <View style={styles.right}>
-      <Text style={styles.action}>{seconds == null ? '起点不完整' : reportDuration(seconds)}</Text>
-      <Text style={styles.muted}>{elapsed ? '截至月底' : reasons[cycle.end_reason ?? ''] ?? '已结束'}</Text>
-    </View>
-  </Pressable>
+function monthShortDay(iso: string | null | undefined): string {
+  if (!iso) return ''
+  return reportDateTime(iso, 'day')
 }
 
-function EventRow({ event }: { event: TapMonthlyEvent }) {
-  const label = actions[event.action] ?? '状态更新'
-  const positions = event.from_tap != null && event.to_tap != null && event.from_tap !== event.to_tap
-    ? `#${event.from_tap} → #${event.to_tap}` : tapLabel(event.to_tap ?? event.from_tap)
-  return <View style={[styles.line, styles.cycle]}>
-    <View style={styles.grow}><Text style={styles.body}>{label}</Text><Text style={styles.muted}>{positions}</Text></View>
-    <Text style={styles.muted}>{reportDateTime(event.occurred_at)}</Text>
-  </View>
+function cycleSubtitle(cycle: CompleteMonthlyCycle): string {
+  const brewery = cycle.brewery_name?.trim()
+  const rawStyle = cycle.raw_style?.trim()
+  if (brewery && rawStyle) return `${brewery} · ${rawStyle}`
+  if (brewery) return `${brewery} · 风格未记录`
+  if (rawStyle) return rawStyle
+  return '风格未记录'
 }
 
 export default function TapMonthlyReportScreen() {
+  const router = useRouter()
   const { tenantId, memberships } = useAuth()
-  const [month, setMonth] = useState(lastCompletedMonth)
-  const membership = memberships.find(item => item.tenant_id === tenantId)
-  return <Screen>
-    <HouseSubheader title="酒单月报" />
-    {tenantId ? <MonthlyReport key={tenantId} tenantId={tenantId} month={month} setMonth={setMonth}
-      name={membership?.display_name || membership?.name || '当前门店'} /> : <Text style={styles.muted}>未找到当前门店</Text>}
-  </Screen>
-}
-
-function MonthlyReport({ tenantId, month, setMonth, name }: {
-  tenantId: string; month: string; setMonth: (value: string) => void; name: string
-}) {
-  const latest = lastCompletedMonth()
+  const tenantName = useMemo(() => {
+    const active = memberships.find((m) => m.tenant_id === tenantId)
+    return active?.display_name || active?.name || ''
+  }, [memberships, tenantId])
+  const latestMonth = lastCompletedMonth()
+  const defaultMonth = useMemo(() => lastCompletedMonth(), [])
+  const [selectedMonth, setSelectedMonth] = useState(defaultMonth)
   const [report, setReport] = useState<TapMonthlyReport | null>(null)
   const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
-  const [filters, setFilters] = useState(defaultMonthlyFilters)
-  const [showStyles, setShowStyles] = useState(false)
-  const [expandedGroup, setExpandedGroup] = useState<string | null>(null)
-  const [picker, setPicker] = useState<'month' | 'style' | 'tap' | null>(null)
-  const [detail, setDetail] = useState<{ cycle: TapMonthlyCycle; events?: TapMonthlyEvent[]; error?: string } | null>(null)
-  const reportRequest = useRef(0)
-  const detailRequest = useRef(0)
-  const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
-  const listY = useRef(0)
+  const [syncNotice, setSyncNotice] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
-    const request = ++reportRequest.current
-    detailRequest.current++
-    setLoading(true)
-    setError(null)
-    try {
-      const next = await getTapMonthlyReport(tenantId, month)
-      if (request !== reportRequest.current) return
-      const months = availableReportMonths(next.data_since, latest)
-      if (months.length > 0 && !months.includes(month)) {
-        setMonth(months[0])
+  const [styleSort, setStyleSort] = useState<MonthlyStyleSort>('count')
+  const [selectedStyleKey, setSelectedStyleKey] = useState<string | null>(null)
+  const [cycleSort, setCycleSort] = useState<MonthlyCycleSort>('recent')
+  const [monthPickerOpen, setMonthPickerOpen] = useState(false)
+  const [infoOpen, setInfoOpen] = useState(false)
+
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null)
+  const recordsSectionYRef = useRef<number>(0)
+  const requestIdRef = useRef(0)
+
+  const loadReport = useCallback(
+    async (month: string, opts?: { refresh?: boolean; silent?: boolean }) => {
+      if (!tenantId) return
+      if (!isCompletedReportMonth(month)) {
+        setSelectedMonth(lastCompletedMonth())
         return
       }
-      setReport(next)
-    } catch (cause) {
-      if (request === reportRequest.current) setError(cause instanceof Error ? cause.message : '暂时无法读取月报')
-    } finally {
-      if (request === reportRequest.current) setLoading(false)
-    }
-  }, [latest, month, setMonth, tenantId])
+      const reqId = ++requestIdRef.current
+      if (opts?.refresh) setRefreshing(true)
+      else if (!opts?.silent) setLoading(true)
+      setError(null)
+      try {
+        const nextReport = await getTapMonthlyReport(tenantId, month)
+        if (reqId !== requestIdRef.current) return
+        setReport(nextReport)
+        setSyncNotice(null)
+      } catch (e: unknown) {
+        if (reqId !== requestIdRef.current) return
+        setError(e instanceof Error ? e.message : '加载月报失败，请稍后重试')
+      } finally {
+        if (reqId === requestIdRef.current) {
+          setLoading(false)
+          setRefreshing(false)
+        }
+      }
+    },
+    [tenantId],
+  )
 
   useEffect(() => {
-    void load()
-    return () => { reportRequest.current++; detailRequest.current++ }
-  }, [load])
-
-  const visible = report?.month === month ? report : null
-  const months = visible ? availableReportMonths(visible.data_since, latest) : []
-  const matching = useMemo(() => visible ? monthlyCycles(visible, filters) : [], [visible, filters])
-  const allInView = useMemo(() => visible ? monthlyCycles(visible, { ...defaultMonthlyFilters, view: filters.view }) : [], [visible, filters.view])
-  const taps = [...new Set(allInView.map(cycle => tapForMonthlyView(cycle, filters.view)))]
-    .filter((tap): tap is number => tap != null).sort((a, b) => a - b)
-  const filterStyles = [...new Map(allInView.map(cycle => [cycle.style_group_key, cycle.style_group_label]))].sort((a, b) => a[1].localeCompare(b[1], 'zh-CN'))
-
-  function selectMonth(next: string) {
-    setPicker(null)
-    if (next === month) return
-    reportRequest.current++
-    detailRequest.current++
-    setLoading(true)
     setReport(null)
-    setNotice(null)
-    setDetail(null)
-    setFilters(defaultMonthlyFilters)
-    setShowStyles(false)
-    setExpandedGroup(null)
-    setMonth(next)
-    scroll.current?.scrollTo({ y: 0, animated: false })
+    setError(null)
+    setLoading(Boolean(tenantId))
+    setRefreshing(false)
+    setSelectedStyleKey(null)
+    setSyncNotice(null)
+    void loadReport(selectedMonth)
+    return () => {
+      requestIdRef.current += 1
+      setMonthlyCycleDetailContext(null)
+    }
+  }, [loadReport, selectedMonth, tenantId])
+
+  const months = useMemo(() => {
+    const list = availableReportMonths(report?.data_since ?? null, latestMonth)
+    return list.length > 0 ? list : [selectedMonth]
+  }, [report?.data_since, latestMonth, selectedMonth])
+
+  const monthIndex = months.indexOf(selectedMonth)
+  const canGoPrev = monthIndex >= 0 && monthIndex < months.length - 1
+  const canGoNext = monthIndex > 0
+
+  const goPrevMonth = () => {
+    if (!canGoPrev) return
+    setSelectedMonth(months[monthIndex + 1])
+  }
+  const goNextMonth = () => {
+    if (!canGoNext) return
+    setSelectedMonth(months[monthIndex - 1])
   }
 
-  function jumpToList(next: Partial<TapMonthlyFilters>) {
-    setFilters({ ...defaultMonthlyFilters, ...next })
-    requestAnimationFrame(() => scroll.current?.scrollTo({ y: listY.current, animated: true }))
-  }
+  const completed = useMemo(
+    () => (report ? completeMonthlyCycles(report) : []),
+    [report],
+  )
+  const completedStats = useMemo(
+    () => completedMonthlyStats(completed),
+    [completed],
+  )
+  const drinkStats = useMemo(() => monthlyDrinkStats(completed), [completed])
+  const rawGroups = useMemo(
+    () => monthlyStyleComparisons(completed),
+    [completed],
+  )
+  const sortedGroups = useMemo(
+    () => sortMonthlyStyleGroups(rawGroups, styleSort),
+    [rawGroups, styleSort],
+  )
+  const chartScale = useMemo(() => styleChartDurationScale(sortedGroups), [sortedGroups])
 
-  function closeDetail() {
-    detailRequest.current++
-    setDetail(null)
-  }
+  const activeGroup: MonthlyStyleGroupSummary | null = useMemo(
+    () => (selectedStyleKey ? rawGroups.find((g) => g.key === selectedStyleKey) ?? null : null),
+    [rawGroups, selectedStyleKey],
+  )
 
-  async function openCycle(cycle: TapMonthlyCycle) {
-    if (!visible) return
-    const request = ++detailRequest.current
-    const stillOpen = () => request === detailRequest.current
-    setDetail({ cycle })
-    setNotice(null)
-    try {
-      let response = await getTapMonthlyDetail(visible, cycle.session_id, filters.view)
-      if (!stillOpen()) return
-      if (!response.ok) {
-        setNotice('记录已更新')
-        const fresh = await getTapMonthlyReport(tenantId, month)
-        if (!stillOpen()) return
-        setReport(fresh)
-        const nextCycle = monthlyCycles(fresh, filters).find(row => row.session_id === cycle.session_id)
-        if (!nextCycle) {
-          setDetail(null)
-          setNotice('记录已更新，这段周期已移出当前列表')
-          return
-        }
-        cycle = nextCycle
-        setDetail({ cycle })
-        response = await getTapMonthlyDetail(fresh, cycle.session_id, filters.view)
-        if (!stillOpen()) return
-        if (!response.ok) throw new Error('记录再次更新，请重试')
-      }
-      setDetail({ cycle, events: response.timeline })
-    } catch (cause) {
-      if (stillOpen()) setDetail({ cycle, error: cause instanceof Error ? cause.message : '暂时无法读取详情' })
+  useEffect(() => {
+    if (selectedStyleKey && !rawGroups.some((g) => g.key === selectedStyleKey)) {
+      setSelectedStyleKey(null)
+    }
+  }, [rawGroups, selectedStyleKey])
+
+  const filteredRows = useMemo(() => {
+    const base = selectedStyleKey
+      ? completed.filter((row) => row.style_group_key === selectedStyleKey)
+      : completed
+    return sortMonthlyCycles(base, cycleSort)
+  }, [completed, selectedStyleKey, cycleSort])
+
+  const isPartialMonth = Boolean(
+    report?.data_since &&
+      report?.month_start &&
+      Date.parse(report.data_since) > Date.parse(report.month_start),
+  )
+
+  const handleSelectStyleFromChart = (key: string) => {
+    const nextKey = selectedStyleKey === key ? null : key
+    setSelectedStyleKey(nextKey)
+    if (nextKey && recordsSectionYRef.current > 0) {
+      setTimeout(() => {
+        scrollRef.current?.scrollTo({
+          y: Math.max(0, recordsSectionYRef.current - 12),
+          animated: true,
+        })
+      }, 60)
     }
   }
 
-  const summary = visible?.summary
-  const metrics: { label: string; value: string; filter: Partial<TapMonthlyFilters> }[] = summary ? [
-    { label: '本月开始', value: `${summary.started_count} 段`, filter: { view: 'started' } },
-    { label: '本月结束 · 起止完整', value: `${summary.completed_count} 段`, filter: { completeness: 'complete' } },
-    { label: '在枪时长中位数', value: summary.median_duration_seconds == null ? '暂无完整周期' : reportDuration(summary.median_duration_seconds),
-      filter: { completeness: 'complete', byDuration: true } },
-    { label: '月末仍在枪', value: `${summary.month_end_count} 段`, filter: { view: 'month_end' } },
-  ] : []
-  const styleScale = Math.max(1, ...(visible?.style_groups ?? []).map(group => group.median_duration_seconds ?? 0))
-  const stylesToShow = showStyles ? visible?.style_groups ?? [] :
-    (visible?.style_groups ?? []).filter(group => group.completed_count > 0).slice(0, 3)
-  const groupLabel = filters.group == null ? null : filterStyles.find(([key]) => key === filters.group)?.[1] ?? '所选风格'
+  const handleOpenCycle = (cycle: CompleteMonthlyCycle) => {
+    if (!tenantId || !report) return
+    const requestId = requestIdRef.current
+    setMonthlyCycleDetailContext({
+      tenantId,
+      tenantName,
+      month: selectedMonth,
+      report,
+      cycle,
+      imageUrl: cycle.drink_id ? report.drink_images?.[cycle.drink_id] : undefined,
+      onReportRefresh: (fresh, notice) => {
+        if (requestId !== requestIdRef.current) return
+        setReport(fresh)
+        setSyncNotice(notice)
+      },
+    })
+    router.push('/(tabs)/house/tap-monthly-cycle')
+  }
 
-  return <>
-    <ScrollView ref={scroll} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-      <Text style={styles.eyebrow}>{name}</Text>
-      <View style={styles.line}>
-        <Text style={styles.month}>{reportMonthLabel(month)}</Text>
-        {months.length > 0 && <Button label="切换月份" onPress={() => setPicker('month')} />}
+  const shortMonth = shortMonthNum(selectedMonth)
+  const storeMedian = completedStats.median
+  const medianParts = storeMedian !== null ? splitDurationParts(storeMedian) : null
+  const isCompactMedian = Boolean(
+    medianParts && (medianParts.value.length >= 4 || (storeMedian !== null && storeMedian > 0 && storeMedian < 60)),
+  )
+
+  return (
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      <View style={styles.fixedHeader}>
+        <HouseSubheader title="酒单月报" context={tenantName || undefined} compact />
       </View>
-      {loading && <ActivityIndicator color={THEME.gold} style={styles.progress} accessibilityLabel="正在加载月报" />}
-      {error && <View style={styles.card}><Text style={styles.body}>{error}</Text><Button label="重试" onPress={() => void load()} /></View>}
-      {notice && <Text accessibilityLiveRegion="polite" style={styles.callout}>{notice}</Text>}
-      {visible && !loading && months.length === 0 && <View style={styles.card}>
-        <Text style={styles.sectionTitle}>暂无可查月报</Text>
-        <Text style={styles.muted}>{visible.data_since
-          ? `${reportMonthLabel(shanghaiMonth(new Date(visible.data_since)))}结束后可查看首份月报。`
-          : '开始记录在枪周期后，可在完整自然月结束后查看月报。'}</Text>
-      </View>}
-      {visible && summary && months.length > 0 && <>
-        <Text style={styles.muted}>{reportDateTime(visible.month_start, false)} – {reportDateTime(new Date(Date.parse(visible.month_end) - 1).toISOString(), false)} · 北京时间</Text>
-        {visible.data_since && Date.parse(visible.data_since) > Date.parse(visible.month_start) &&
-          <Text style={styles.callout}>本店自 {reportDateTime(visible.data_since, false)} 开始记录，本月覆盖不足整月。</Text>}
-        {visible.cycles.length === 0 && <Text style={styles.callout}>该月暂无周期记录</Text>}
-        <View style={styles.metrics}>{metrics.map(metric => <Pressable key={metric.label}
-          accessibilityRole="button" accessibilityLabel={`${metric.label}，${metric.value}`} style={styles.metric}
-          onPress={() => jumpToList(metric.filter)}>
-          <Text style={styles.muted}>{metric.label}</Text><Text style={styles.metricValue}>{metric.value}</Text>
-        </Pressable>)}</View>
-        {summary.cross_month_count > 0 && <Text style={styles.muted}>完整结束周期中，{summary.cross_month_count} 段在本月之前开始。</Text>}
-        {summary.incomplete_count > 0 && <Button label={`另有 ${summary.incomplete_count} 段本月结束，起点不完整 ›`}
-          onPress={() => jumpToList({ completeness: 'incomplete' })} />}
-        <View style={styles.line}>
-          <Text style={styles.sectionTitle}>风格轮转</Text>
-          {visible.style_groups.length > 0 && <Button label={showStyles ? '收起风格' : '全部风格 ›'}
-            onPress={() => setShowStyles(!showStyles)} />}
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void loadReport(selectedMonth, { refresh: true })}
+            tintColor={THEME.gold}
+          />
+        }
+      >
+        {/* Month switcher: quiet borderless bar, 44pt hit targets, 20pt semibold center */}
+        <View style={styles.monthBar}>
+          <TouchableOpacity
+            onPress={goPrevMonth}
+            disabled={!canGoPrev}
+            style={[styles.monthArrow, !canGoPrev && styles.monthArrowDisabled]}
+            accessibilityRole="button"
+            accessibilityLabel="上一个月"
+          >
+            <Ionicons
+              name="chevron-back"
+              size={18}
+              color={canGoPrev ? THEME.textSoft : THEME.muted}
+            />
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => setMonthPickerOpen(true)}
+            style={styles.monthCenter}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityLabel="选择月份"
+          >
+            <Text style={styles.monthText}>{reportMonthLabel(selectedMonth)}</Text>
+            <Ionicons name="chevron-down" size={16} color={THEME.gold} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={goNextMonth}
+            disabled={!canGoNext}
+            style={[styles.monthArrow, !canGoNext && styles.monthArrowDisabled]}
+            accessibilityRole="button"
+            accessibilityLabel="下一个月"
+          >
+            <Ionicons
+              name="chevron-forward"
+              size={18}
+              color={canGoNext ? THEME.textSoft : THEME.muted}
+            />
+          </TouchableOpacity>
         </View>
-        {stylesToShow.length === 0 && <Text style={styles.muted}>{visible.style_groups.length > 0
-          ? '暂无完整时长，可在全部风格查看记录。' : '本月暂无结束周期'}</Text>}
-        {stylesToShow.map(group => <View key={group.style_group_key} style={styles.card}>
-          <Pressable accessibilityRole="button" onPress={() => jumpToList({ group: group.style_group_key })}>
-            <View style={styles.line}>
-              <Text style={[styles.body, styles.grow]}>{group.style_group_label}</Text>
-              <Text style={styles.action}>{group.median_duration_seconds == null ? '暂无完整时长' : reportDuration(group.median_duration_seconds)} ›</Text>
-            </View>
-            <Text style={styles.muted}>{group.completed_count} 段完整{group.incomplete_count > 0 ? ` · ${group.incomplete_count} 段起点不明` : ''}</Text>
-            {group.median_duration_seconds != null && <View style={styles.track}>
-              <View style={[styles.bar, { width: `${100 * group.median_duration_seconds / styleScale}%` }]} />
-            </View>}
-          </Pressable>
-          {showStyles && <Button label={expandedGroup === group.style_group_key ? '收起原始风格' : '查看原始风格'}
-            onPress={() => setExpandedGroup(expandedGroup === group.style_group_key ? null : group.style_group_key)} />}
-          {showStyles && expandedGroup === group.style_group_key && group.raw_styles.map(raw =>
-            <Pressable accessibilityRole="button" key={raw.raw_style ?? ''} style={[styles.line, styles.cycle]}
-              onPress={() => jumpToList({ group: group.style_group_key, rawStyle: { value: raw.raw_style } })}>
-              <Text style={[styles.body, styles.grow]}>{raw.raw_style ?? '风格未记录'}</Text>
-              <Text style={styles.muted}>{raw.completed_count} 段完整{raw.incomplete_count ? ` · ${raw.incomplete_count} 段不明` : ''}
-                {raw.median_duration_seconds == null ? '' : ` · ${reportDuration(raw.median_duration_seconds)}`}</Text>
-            </Pressable>)}
-        </View>)}
-        <View onLayout={event => { listY.current = event.nativeEvent.layout.y }}>
-          <Text style={styles.sectionTitle}>周期明细</Text>
-          <SegmentedControl segments={views} value={filters.view} onChange={view => setFilters({ ...defaultMonthlyFilters, view })} />
-          {filters.view === 'ended' && <SegmentedControl segments={completeness} value={filters.completeness}
-            onChange={value => setFilters({ ...filters, completeness: value })} />}
-          <View style={styles.wrap}>
-            <Button label={`风格 · ${filters.rawStyle ? filters.rawStyle.value ?? '风格未记录' : groupLabel ?? '全部'}`}
-              onPress={() => setPicker('style')} />
-            <Button label={`枪位 · ${filters.tap == null ? '全部' : tapLabel(filters.tap)}`} onPress={() => setPicker('tap')} />
-            {filters.view === 'ended' && <Button label={filters.byDuration ? '按时长' : '按结束时间'}
-              selected={filters.byDuration} onPress={() => setFilters({ ...filters, byDuration: !filters.byDuration })} />}
-            <Button label="清除筛选" onPress={() => setFilters({ ...defaultMonthlyFilters, view: filters.view })} />
+
+        {loading && !report ? (
+          <View style={styles.loadingBox}>
+            <ActivityIndicator color={THEME.gold} />
+            <Text style={styles.loadingText}>正在加载 {reportMonthLabel(selectedMonth)} 月报…</Text>
           </View>
-          <Text style={styles.muted}>{matching.length} 段</Text>
-          {matching.length === 0 ? <Text style={styles.callout}>{allInView.length ? '当前筛选暂无周期' : '当前视图暂无周期'}</Text> :
-            <View style={styles.card}>{matching.map(cycle =>
-              <CycleRow key={cycle.session_id} cycle={cycle} view={filters.view} open={() => void openCycle(cycle)} />)}</View>}
-        </View>
-        <Text style={styles.muted}>更新于 {reportDateTime(visible.read_at)} · 历史数据随记录修正更新</Text>
-      </>}
-    </ScrollView>
-    {picker && <Sheet title={picker === 'month' ? '切换月份' : picker === 'style' ? '按风格筛选' : '按枪位筛选'} close={() => setPicker(null)}>
-      {picker === 'month' && months.map(item => <Button key={item} label={reportMonthLabel(item)}
-        selected={item === month} onPress={() => selectMonth(item)} />)}
-      {picker === 'style' && <>
-        <Button label="全部风格" onPress={() => { setFilters({ ...filters, group: null, rawStyle: null }); setPicker(null) }} />
-        {filterStyles.map(([key, label]) => <Button key={key} label={label} selected={key === filters.group}
-          onPress={() => { setFilters({ ...filters, group: key, rawStyle: null }); setPicker(null) }} />)}
-      </>}
-      {picker === 'tap' && <>
-        <Button label="全部枪位" onPress={() => { setFilters({ ...filters, tap: null }); setPicker(null) }} />
-        {taps.map(tap => <Button key={tap} label={tapLabel(tap)} selected={tap === filters.tap}
-          onPress={() => { setFilters({ ...filters, tap }); setPicker(null) }} />)}
-      </>}
-    </Sheet>}
-    {detail && <Sheet title="周期详情" close={closeDetail}>
-      <Text style={styles.sectionTitle}>{detail.cycle.drink_name || '未命名酒款'}</Text>
-      <Text style={styles.muted}>{detail.cycle.raw_style ?? '风格未记录'} · {tapLabel(tapForMonthlyView(detail.cycle, filters.view))}</Text>
-      <Text style={styles.body}>上枪 · {detail.cycle.started_at ? reportDateTime(detail.cycle.started_at) : '起点不完整'}</Text>
-      {detail.cycle.ended_at ? <Text style={styles.body}>结束 · {reportDateTime(detail.cycle.ended_at)} · {reasons[detail.cycle.end_reason ?? ''] ?? '已结束'}</Text> :
-        <Text style={styles.body}>月末仍在枪{detail.cycle.elapsed_at_month_end_seconds == null ? '' :
-          ` · 截至月底 ${reportDuration(detail.cycle.elapsed_at_month_end_seconds)}`}</Text>}
-      {detail.cycle.completed_duration_seconds != null &&
-        <Text style={styles.action}>完整在枪时长 · {reportDuration(detail.cycle.completed_duration_seconds)}</Text>}
-      {notice && <Text accessibilityLiveRegion="polite" style={styles.callout}>{notice}</Text>}
-      {detail.error ? <View style={styles.card}><Text style={styles.body}>{detail.error}</Text>
-        <Button label="重试" onPress={() => void openCycle(detail.cycle)} /></View> :
-        detail.events ? detail.events.map(event => <EventRow key={event.event_id} event={event} />) :
-          <ActivityIndicator color={THEME.gold} accessibilityLabel="正在加载周期详情" />}
-    </Sheet>}
-  </>
+        ) : error ? (
+          <View style={styles.stateBlock}>
+            <Text style={styles.stateTitle}>暂时无法加载月报</Text>
+            <Text style={styles.stateDesc}>{error}</Text>
+            <TouchableOpacity
+              onPress={() => void loadReport(selectedMonth)}
+              style={styles.retryBtn}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.retryBtnText}>重试</Text>
+            </TouchableOpacity>
+          </View>
+        ) : report ? (
+          <>
+            {syncNotice ? (
+              <View style={styles.partialNote}>
+                <Ionicons name="information-circle-outline" size={16} color={THEME.muted} />
+                <Text style={styles.partialText}>{syncNotice}</Text>
+              </View>
+            ) : null}
+
+            {isPartialMonth ? (
+              <View style={styles.partialNote}>
+                <Ionicons name="information-circle-outline" size={16} color={THEME.muted} />
+                <Text style={styles.partialText}>
+                  本门店从 {monthShortDay(report.data_since)} 起记录完整酒头流水，当月为部分数据。
+                </Text>
+              </View>
+            ) : null}
+
+            {/* Summary surface: subtle lifted bg, no gold border, borderless bottom 3 columns */}
+            <View style={styles.heroCard}>
+              <View style={styles.heroHead}>
+                <View style={styles.heroHeadLeft}>
+                  <Text style={styles.heroEyebrow}>{shortMonth}概况</Text>
+                  <Text style={styles.heroScope}>统计 {shortMonth}结束的完整在枪周期</Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => setInfoOpen(true)}
+                  style={styles.infoLink}
+                  hitSlop={10}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel="统计说明"
+                >
+                  <Text style={styles.infoLinkText}>统计说明</Text>
+                  <Ionicons name="information-circle-outline" size={15} color={THEME.muted} />
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.heroMainRow}>
+                <View style={styles.heroMainCol}>
+                  <Text style={styles.heroMetricLabel}>完整在枪周期</Text>
+                  <View style={styles.heroNumRow}>
+                    <Text style={styles.heroMainNum}>{completedStats.count}</Text>
+                    <Text style={styles.heroMainUnit}>次</Text>
+                  </View>
+                </View>
+                <View style={styles.heroMainCol}>
+                  <Text style={styles.heroMetricLabel}>在枪时长中位数</Text>
+                  <View style={styles.heroNumRow}>
+                    {medianParts ? (
+                      <>
+                        <Text
+                          style={[
+                            styles.heroMainNum,
+                            styles.heroMainNumGold,
+                            isCompactMedian && styles.heroMainNumCompact,
+                          ]}
+                        >
+                          {medianParts.value}
+                        </Text>
+                        <Text style={[styles.heroMainUnit, styles.heroMainUnitGold]}>
+                          {medianParts.unit}
+                        </Text>
+                      </>
+                    ) : (
+                      <Text style={styles.heroMainNum}>—</Text>
+                    )}
+                  </View>
+                </View>
+              </View>
+
+              <View style={styles.heroDivider} />
+
+              <View style={styles.heroSubRow}>
+                <View style={styles.heroSubCol}>
+                  <Text style={styles.heroSubLabel}>涉及酒款</Text>
+                  <View style={styles.heroSubNumRow}>
+                    <Text style={styles.heroSubNum}>{drinkStats.uniqueCount}</Text>
+                    <Text style={styles.heroSubUnit}>款</Text>
+                  </View>
+                </View>
+                <View style={styles.heroSubCol}>
+                  <Text style={styles.heroSubLabel}>{shortMonth}上枪</Text>
+                  <View style={styles.heroSubNumRow}>
+                    <Text style={styles.heroSubNum}>{report.summary.started_count}</Text>
+                    <Text style={styles.heroSubUnit}>次</Text>
+                  </View>
+                </View>
+                <View style={styles.heroSubCol}>
+                  <Text style={styles.heroSubLabel}>{shortMonth}底在枪</Text>
+                  <View style={styles.heroSubNumRow}>
+                    <Text style={styles.heroSubNum}>{report.summary.month_end_count}</Text>
+                    <Text style={styles.heroSubUnit}>段</Text>
+                  </View>
+                </View>
+              </View>
+            </View>
+
+            {completed.length === 0 ? (
+              <View style={styles.stateBlock}>
+                <Text style={styles.stateTitle}>{shortMonth}暂无完整在枪周期</Text>
+                <Text style={styles.stateDesc}>
+                  当月共有 {report.summary.started_count} 次上枪操作，月底仍有{' '}
+                  {report.summary.month_end_count} 段在枪；这些酒款结束供应后会计入结束当月。
+                </Text>
+              </View>
+            ) : (
+              <>
+                {/* Style statistics use a shared duration scale for all bars. */}
+                <View style={styles.section}>
+                  <View style={styles.sectionHeader}>
+                    <View style={styles.sectionTitleGroup}>
+                      <Text style={styles.sectionTitle}>风格统计</Text>
+                      <Text style={styles.sectionCount}>{sortedGroups.length} 类</Text>
+                    </View>
+                    <View style={styles.segmentedControl}>
+                      <TouchableOpacity
+                        onPress={() => setStyleSort('count')}
+                        style={[
+                          styles.segmentItem,
+                          styleSort === 'count' && styles.segmentItemActive,
+                        ]}
+                        activeOpacity={0.75}
+                      >
+                        <Text
+                          style={[
+                            styles.segmentText,
+                            styleSort === 'count' && styles.segmentTextActive,
+                          ]}
+                        >
+                          按次数
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => setStyleSort('duration')}
+                        style={[
+                          styles.segmentItem,
+                          styleSort === 'duration' && styles.segmentItemActive,
+                        ]}
+                        activeOpacity={0.75}
+                      >
+                        <Text
+                          style={[
+                            styles.segmentText,
+                            styleSort === 'duration' && styles.segmentTextActive,
+                          ]}
+                        >
+                          按时长
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+
+                  <View style={styles.chartLabels}>
+                    <Text style={styles.chartLabel}>风格 · 次数</Text>
+                    <Text style={styles.chartLabel}>在枪时长中位数</Text>
+                  </View>
+
+                  <View style={styles.chartList}>
+                    {sortedGroups.map((group, index) => {
+                      const isSelected = selectedStyleKey === group.key
+                      const barPct = Math.max(
+                        2,
+                        Math.min(100, (group.median / chartScale.maxSeconds) * 100),
+                      )
+                      const sharePct = Math.round((group.count / completed.length) * 100)
+                      const metaLabel =
+                        group.count <= 1 ? '仅 1 次' : `${group.count} 次 · ${sharePct}%`
+                      return (
+                        <TouchableOpacity
+                          key={group.key}
+                          onPress={() => handleSelectStyleFromChart(group.key)}
+                          activeOpacity={0.75}
+                          style={[
+                            styles.chartRow,
+                            index > 0 && styles.chartRowBorder,
+                            isSelected && styles.chartRowSelected,
+                          ]}
+                        >
+                          {isSelected ? <View style={styles.chartRowAccent} /> : null}
+                          <View style={styles.chartRowTop}>
+                            <View style={styles.chartLabelWrap}>
+                              <Text
+                                style={[
+                                  styles.chartStyleName,
+                                  isSelected && styles.chartStyleNameSelected,
+                                ]}
+                              >
+                                {group.label}
+                              </Text>
+                              <Text style={styles.chartMeta}>{metaLabel}</Text>
+                            </View>
+                            <Text style={styles.chartDuration}>{reportDuration(group.median)}</Text>
+                          </View>
+                          <View style={styles.chartBarWrap}>
+                            <View style={[styles.chartBarFill, { width: `${barPct}%` }]} />
+                          </View>
+                        </TouchableOpacity>
+                      )
+                    })}
+                  </View>
+                </View>
+
+                {/* Records section: open list with indented hairlines */}
+                <View
+                  style={styles.section}
+                  onLayout={(e) => {
+                    recordsSectionYRef.current = e.nativeEvent.layout.y
+                  }}
+                >
+                  <View style={styles.sectionHeader}>
+                    <View style={styles.sectionTitleGroup}>
+                      <Text style={styles.sectionTitle}>
+                        {activeGroup ? activeGroup.label : '酒款记录'}
+                      </Text>
+                      <Text style={styles.sectionCount}>
+                        {activeGroup
+                          ? `· ${filteredRows.length} 条记录`
+                          : `${filteredRows.length} 条`}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Full-bleed horizontal chip rail so next item naturally peeks */}
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    style={styles.chipScroll}
+                    contentContainerStyle={styles.chipRail}
+                  >
+                    <TouchableOpacity
+                      onPress={() => setSelectedStyleKey(null)}
+                      style={styles.chipTouch}
+                      activeOpacity={0.75}
+                    >
+                      <View style={[styles.chip, !selectedStyleKey && styles.chipActive]}>
+                        <Text
+                          style={[styles.chipText, !selectedStyleKey && styles.chipTextActive]}
+                        >
+                          全部风格
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                    {sortedGroups.map((group) => {
+                      const active = selectedStyleKey === group.key
+                      return (
+                        <TouchableOpacity
+                          key={group.key}
+                          onPress={() => setSelectedStyleKey(active ? null : group.key)}
+                          style={styles.chipTouch}
+                          activeOpacity={0.75}
+                        >
+                          <View style={[styles.chip, active && styles.chipActive]}>
+                            <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                              {group.label} {group.count}
+                            </Text>
+                          </View>
+                        </TouchableOpacity>
+                      )
+                    })}
+                  </ScrollView>
+
+                  {/* Unified sort segmented control */}
+                  <View style={styles.sortSegmented}>
+                    {(
+                      [
+                        { key: 'recent', label: '最近结束' },
+                        { key: 'longest', label: '时长从长到短' },
+                        { key: 'fastest', label: '时长从短到长' },
+                      ] as const
+                    ).map((opt) => {
+                      const active = cycleSort === opt.key
+                      return (
+                        <TouchableOpacity
+                          key={opt.key}
+                          onPress={() => setCycleSort(opt.key)}
+                          style={[styles.sortOption, active && styles.sortOptionActive]}
+                          activeOpacity={0.75}
+                        >
+                          <Text
+                            style={[styles.sortOptionText, active && styles.sortOptionTextActive]}
+                          >
+                            {opt.label}
+                          </Text>
+                        </TouchableOpacity>
+                      )
+                    })}
+                  </View>
+
+                  {/* Drink list rows: 48x48 uniform artwork, 16pt name + 17pt duration baseline, 14pt brewery/style & date */}
+                  <View style={styles.listWrap}>
+                    {filteredRows.map((cycle, index) => {
+                      const imageUrl = cycle.drink_id
+                        ? report.drink_images?.[cycle.drink_id]
+                        : undefined
+                      const trajectory = cycleTapTrajectory(cycle)
+                      const endOp = endOperationLabel(cycle.end_reason)
+                      const auxParts = [trajectory, endOp].filter(Boolean)
+                      return (
+                        <View key={cycle.session_id}>
+                          {index > 0 ? <View style={styles.rowDivider} /> : null}
+                          <TouchableOpacity
+                            onPress={() => handleOpenCycle(cycle)}
+                            activeOpacity={0.72}
+                            style={styles.drinkRow}
+                          >
+                            <View style={styles.rowArtBox}>
+                              {imageUrl ? (
+                                <BeerArtworkImage
+                                  imageUrl={imageUrl}
+                                  resizeMode="contain"
+                                  style={styles.rowArtImg}
+                                />
+                              ) : (
+                                <Ionicons name="beer-outline" size={20} color={THEME.muted} />
+                              )}
+                            </View>
+                            <View style={styles.rowBody}>
+                              <View style={styles.rowTopLine}>
+                                <Text style={styles.rowName}>{cycle.drink_name || '未命名酒款'}</Text>
+                                <Text style={styles.rowDuration}>
+                                  {reportDuration(cycle.completed_duration_seconds)}
+                                </Text>
+                              </View>
+                              <Text style={styles.rowSub}>{cycleSubtitle(cycle)}</Text>
+                              <Text style={styles.rowDate}>{cycleDateRangeText(cycle)}</Text>
+                              {auxParts.length > 0 ? (
+                                <Text style={styles.rowAux}>{auxParts.join(' · ')}</Text>
+                              ) : null}
+                            </View>
+                          </TouchableOpacity>
+                        </View>
+                      )
+                    })}
+                  </View>
+                </View>
+              </>
+            )}
+          </>
+        ) : null}
+      </ScrollView>
+
+      {/* Month Picker Sheet */}
+      <Modal
+        visible={monthPickerOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMonthPickerOpen(false)}
+      >
+        <Pressable style={styles.sheetBackdrop} onPress={() => setMonthPickerOpen(false)}>
+          <Pressable style={styles.sheetBox} onPress={(e) => e.stopPropagation()}>
+            <View style={styles.sheetHandle} />
+            <View style={styles.sheetHeader}>
+              <Text style={styles.sheetTitle}>选择月份</Text>
+              <TouchableOpacity onPress={() => setMonthPickerOpen(false)} hitSlop={12}>
+                <Ionicons name="close" size={20} color={THEME.muted} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={styles.sheetScroll} showsVerticalScrollIndicator={false}>
+              {months.map((m) => {
+                const active = m === selectedMonth
+                const isDataStartMonth = Boolean(
+                  report?.data_since && shanghaiMonth(new Date(report.data_since)) === m,
+                )
+                return (
+                  <TouchableOpacity
+                    key={m}
+                    onPress={() => {
+                      setSelectedMonth(m)
+                      setMonthPickerOpen(false)
+                    }}
+                    style={[styles.monthOption, active && styles.monthOptionActive]}
+                    activeOpacity={0.75}
+                  >
+                    <View>
+                      <Text style={[styles.monthOptionText, active && styles.monthOptionTextActive]}>
+                        {reportMonthLabel(m)}
+                      </Text>
+                      {isDataStartMonth ? (
+                        <Text style={styles.monthOptionNote}>
+                          自 {monthShortDay(report?.data_since)} 起有完整记录
+                        </Text>
+                      ) : null}
+                    </View>
+                    {active ? <Ionicons name="checkmark" size={18} color={THEME.gold} /> : null}
+                  </TouchableOpacity>
+                )
+              })}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Metric Definition Sheet */}
+      <Modal
+        visible={infoOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setInfoOpen(false)}
+      >
+        <Pressable style={styles.sheetBackdrop} onPress={() => setInfoOpen(false)}>
+          <Pressable style={styles.sheetBox} onPress={(e) => e.stopPropagation()}>
+            <View style={styles.sheetHandle} />
+            <View style={styles.sheetHeader}>
+              <Text style={styles.sheetTitle}>统计说明</Text>
+              <TouchableOpacity onPress={() => setInfoOpen(false)} hitSlop={12}>
+                <Ionicons name="close" size={20} color={THEME.muted} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.infoBody}>
+              {REPORT_EXPLANATION_PARAGRAPHS.map((paragraph, idx) => (
+                <Text key={idx} style={styles.infoParagraph}>
+                  {paragraph}
+                </Text>
+              ))}
+            </ScrollView>
+            <TouchableOpacity
+              onPress={() => setInfoOpen(false)}
+              style={styles.sheetDoneBtn}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.sheetDoneText}>知道了</Text>
+            </TouchableOpacity>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </SafeAreaView>
+  )
 }
 
 const styles = StyleSheet.create({
-  scroll: { paddingBottom: SPACING.xxl, gap: SPACING.sm },
-  sheet: { flex: 1, backgroundColor: THEME.background, paddingHorizontal: SPACING.lg },
-  sheetContent: { paddingBottom: SPACING.xxl, gap: SPACING.sm },
-  eyebrow: { fontSize: 13, color: THEME.gold, fontWeight: '700' },
-  month: { color: THEME.text, fontSize: 23, fontWeight: '700' },
-  progress: { margin: SPACING.lg },
-  line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs, marginVertical: SPACING.sm },
-  grow: { flex: 1 },
-  right: { alignItems: 'flex-end' },
-  sectionTitle: { color: THEME.text, fontSize: 17, fontWeight: '700', marginVertical: SPACING.sm },
-  action: { color: THEME.gold, fontSize: 13, fontWeight: '600' },
-  muted: { color: THEME.muted, fontSize: 12, lineHeight: 18 },
-  body: { color: THEME.text, fontWeight: '600', lineHeight: 20 },
-  button: { borderRadius: RADIUS.sm, borderWidth: 1, borderColor: THEME.borderFaint,
-    paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, alignSelf: 'flex-start', minHeight: 38, justifyContent: 'center' },
-  selected: { backgroundColor: THEME.goldFill, borderColor: THEME.goldBorder },
-  card: { padding: SPACING.md, borderRadius: RADIUS.md, backgroundColor: THEME.card, borderColor: THEME.borderFaint, borderWidth: 1 },
-  callout: { color: THEME.textSoft, backgroundColor: THEME.goldFill, padding: SPACING.md, fontSize: 13, borderRadius: RADIUS.sm },
-  metrics: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: SPACING.sm },
-  metric: { width: '48.5%', padding: SPACING.md, borderRadius: RADIUS.md, backgroundColor: THEME.card,
-    borderWidth: 1, borderColor: THEME.borderFaint, minHeight: 72 },
-  metricValue: { color: THEME.text, fontSize: 21, fontWeight: '800', marginTop: SPACING.xs },
-  track: { marginVertical: SPACING.sm, height: 3, backgroundColor: THEME.borderFaint, borderRadius: 2 },
-  bar: { height: 3, borderRadius: 2, backgroundColor: THEME.gold },
-  cycle: { paddingVertical: SPACING.sm, borderBottomColor: THEME.borderFaint, borderBottomWidth: 1 },
+  safe: { flex: 1, backgroundColor: THEME.background },
+  fixedHeader: { paddingHorizontal: PAGE_PAD, paddingTop: 12 },
+  scroll: {
+    paddingHorizontal: PAGE_PAD,
+    paddingTop: 12,
+    paddingBottom: 48,
+  },
+
+  /* Month switcher */
+  monthBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+    paddingVertical: 2,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: THEME.borderFaint,
+  },
+  monthArrow: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  monthArrowDisabled: { opacity: 0.25 },
+  monthCenter: {
+    flex: 1,
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  monthText: {
+    color: THEME.text,
+    fontSize: 20,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+
+  /* Partial-month / sync note */
+  partialNote: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    marginBottom: 14,
+  },
+  partialText: {
+    flex: 1,
+    color: THEME.muted,
+    fontSize: 13,
+    fontWeight: '400',
+    lineHeight: 19,
+  },
+
+  /* Hero summary surface */
+  heroCard: {
+    backgroundColor: SURFACE_LIFTED,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: THEME.borderFaint,
+    borderRadius: RADIUS.lg,
+    padding: CARD_PAD,
+  },
+  heroHead: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginBottom: 16,
+  },
+  heroHeadLeft: { flex: 1, gap: 4 },
+  heroEyebrow: {
+    color: THEME.textSoft,
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  heroScope: {
+    color: THEME.muted,
+    fontSize: 13,
+    fontWeight: '400',
+    lineHeight: 18,
+  },
+  infoLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 2,
+  },
+  infoLinkText: {
+    color: THEME.muted,
+    fontSize: 13,
+    fontWeight: '400',
+  },
+  heroMainRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 16,
+  },
+  heroMainCol: {
+    flex: 1,
+    gap: 6,
+  },
+  heroMetricLabel: {
+    color: THEME.textSoft,
+    fontSize: 13.5,
+    fontWeight: '400',
+    lineHeight: 18,
+  },
+  heroNumRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 4,
+  },
+  heroMainNum: {
+    color: THEME.text,
+    fontSize: 32,
+    fontWeight: '600',
+    lineHeight: 38,
+    fontVariant: ['tabular-nums'],
+  },
+  heroMainNumGold: {
+    color: THEME.gold,
+  },
+  heroMainNumCompact: {
+    fontSize: 24,
+    lineHeight: 38,
+  },
+  heroMainUnit: {
+    color: THEME.muted,
+    fontSize: 14,
+    fontWeight: '400',
+  },
+  heroMainUnitGold: {
+    color: THEME.gold,
+  },
+  heroDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: THEME.borderFaint,
+    marginVertical: 16,
+  },
+  heroSubRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  heroSubCol: {
+    flex: 1,
+    gap: 4,
+  },
+  heroSubLabel: {
+    color: THEME.muted,
+    fontSize: 13,
+    fontWeight: '400',
+    lineHeight: 18,
+  },
+  heroSubNumRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 3,
+  },
+  heroSubNum: {
+    color: THEME.text,
+    fontSize: 19,
+    fontWeight: '600',
+    lineHeight: 24,
+    fontVariant: ['tabular-nums'],
+  },
+  heroSubUnit: {
+    color: THEME.muted,
+    fontSize: 13,
+    fontWeight: '400',
+  },
+
+  /* Sections */
+  section: {
+    marginTop: SECTION_GAP,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginBottom: HEADING_GAP,
+  },
+  sectionTitleGroup: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+    gap: 8,
+    flex: 1,
+  },
+  sectionTitle: {
+    color: THEME.text,
+    fontSize: 18,
+    fontWeight: '600',
+  },
+  sectionCount: {
+    color: THEME.muted,
+    fontSize: 14,
+    fontWeight: '400',
+    fontVariant: ['tabular-nums'],
+  },
+
+  /* Style sort segmented control */
+  segmentedControl: {
+    flexDirection: 'row',
+    backgroundColor: SURFACE_LIFTED,
+    borderRadius: 9,
+    padding: 3,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: THEME.borderFaint,
+  },
+  segmentItem: {
+    minHeight: 36,
+    paddingHorizontal: 11,
+    borderRadius: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  segmentItemActive: {
+    backgroundColor: THEME.goldFill,
+  },
+  segmentText: {
+    color: THEME.muted,
+    fontSize: 13,
+    fontWeight: '400',
+  },
+  segmentTextActive: {
+    color: THEME.gold,
+    fontWeight: '500',
+  },
+
+  /* Style statistical chart */
+  chartLabels: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingBottom: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: THEME.border,
+  },
+  chartLabel: {
+    color: THEME.muted,
+    fontSize: 13,
+    fontWeight: '400',
+  },
+  chartList: {
+    marginTop: 2,
+  },
+  chartRow: {
+    position: 'relative',
+    minHeight: 68,
+    justifyContent: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 0,
+    gap: 10,
+  },
+  chartRowBorder: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: THEME.borderFaint,
+  },
+  chartRowSelected: {
+    backgroundColor: THEME.goldFill,
+    marginHorizontal: -PAGE_PAD,
+    paddingHorizontal: PAGE_PAD,
+  },
+  chartRowAccent: {
+    position: 'absolute',
+    left: 0,
+    top: 6,
+    bottom: 6,
+    width: 3,
+    borderTopRightRadius: 2,
+    borderBottomRightRadius: 2,
+    backgroundColor: THEME.gold,
+  },
+  chartRowTop: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  chartLabelWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    columnGap: 8,
+    rowGap: 2,
+  },
+  chartStyleName: {
+    color: THEME.text,
+    fontSize: 15.5,
+    fontWeight: '600',
+    lineHeight: 21,
+  },
+  chartStyleNameSelected: {
+    color: THEME.gold,
+  },
+  chartMeta: {
+    color: THEME.muted,
+    fontSize: 13,
+    fontWeight: '400',
+    fontVariant: ['tabular-nums'],
+  },
+  chartDuration: {
+    color: THEME.text,
+    fontSize: 16,
+    fontWeight: '600',
+    textAlign: 'right',
+    flexShrink: 0,
+    fontVariant: ['tabular-nums'],
+  },
+  chartBarWrap: {
+    width: '100%',
+    height: 7,
+    justifyContent: 'center',
+  },
+  chartBarFill: {
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: THEME.gold,
+  },
+
+  /* Filter chips (full-bleed so trailing item peeks) */
+  chipScroll: {
+    marginHorizontal: -PAGE_PAD,
+    marginBottom: 8,
+  },
+  chipRail: {
+    paddingHorizontal: PAGE_PAD,
+    gap: 8,
+    alignItems: 'center',
+  },
+  chipTouch: {
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  chip: {
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: RADIUS.pill,
+    backgroundColor: 'transparent',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: THEME.border,
+  },
+  chipActive: {
+    backgroundColor: THEME.goldFill,
+    borderColor: 'transparent',
+  },
+  chipText: {
+    color: THEME.textSoft,
+    fontSize: 13.5,
+    fontWeight: '400',
+    fontVariant: ['tabular-nums'],
+  },
+  chipTextActive: {
+    color: THEME.gold,
+    fontWeight: '500',
+  },
+
+  /* Sort segmented control */
+  sortSegmented: {
+    flexDirection: 'row',
+    backgroundColor: SURFACE_LIFTED,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: THEME.borderFaint,
+    borderRadius: 10,
+    padding: 3,
+    marginBottom: 8,
+  },
+  sortOption: {
+    flex: 1,
+    minHeight: 38,
+    borderRadius: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+  },
+  sortOptionActive: {
+    backgroundColor: THEME.goldFill,
+  },
+  sortOptionText: {
+    color: THEME.muted,
+    fontSize: 13.5,
+    fontWeight: '400',
+  },
+  sortOptionTextActive: {
+    color: THEME.gold,
+    fontWeight: '500',
+  },
+
+  /* Drink list (no outer card, indented hairlines) */
+  listWrap: {
+    marginTop: 4,
+  },
+  rowDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: THEME.borderFaint,
+    marginLeft: ART_SIZE + ART_GAP,
+  },
+  drinkRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: ART_GAP,
+    paddingVertical: 15,
+  },
+  rowArtBox: {
+    width: ART_SIZE,
+    height: ART_SIZE,
+    borderRadius: 8,
+    backgroundColor: ART_FRAME_BG,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: THEME.borderFaint,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  rowArtImg: {
+    width: ART_SIZE,
+    height: ART_SIZE,
+  },
+  rowBody: {
+    flex: 1,
+    minWidth: 0,
+    gap: LINE_GAP,
+  },
+  rowTopLine: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  rowName: {
+    flex: 1,
+    color: THEME.text,
+    fontSize: 16,
+    fontWeight: '600',
+    lineHeight: 22,
+  },
+  rowDuration: {
+    color: THEME.text,
+    fontSize: 17,
+    fontWeight: '600',
+    lineHeight: 22,
+    textAlign: 'right',
+    flexShrink: 0,
+    fontVariant: ['tabular-nums'],
+  },
+  rowSub: {
+    color: THEME.textSoft,
+    fontSize: 14,
+    fontWeight: '400',
+    lineHeight: 20,
+  },
+  rowDate: {
+    color: THEME.textSoft,
+    fontSize: 14,
+    fontWeight: '400',
+    lineHeight: 20,
+    fontVariant: ['tabular-nums'],
+  },
+  rowAux: {
+    color: THEME.muted,
+    fontSize: 13,
+    fontWeight: '400',
+    lineHeight: 18,
+    fontVariant: ['tabular-nums'],
+  },
+
+  /* States */
+  loadingBox: {
+    paddingVertical: 64,
+    alignItems: 'center',
+    gap: 12,
+  },
+  loadingText: {
+    color: THEME.muted,
+    fontSize: 14,
+  },
+  stateBlock: {
+    marginTop: SECTION_GAP,
+    backgroundColor: SURFACE_LIFTED,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: THEME.borderFaint,
+    borderRadius: RADIUS.lg,
+    padding: CARD_PAD,
+    gap: 8,
+  },
+  stateTitle: {
+    color: THEME.text,
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  stateDesc: {
+    color: THEME.muted,
+    fontSize: 14,
+    lineHeight: 21,
+  },
+  retryBtn: {
+    alignSelf: 'flex-start',
+    marginTop: 6,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: THEME.goldFill,
+  },
+  retryBtnText: {
+    color: THEME.gold,
+    fontSize: 14,
+    fontWeight: '500',
+  },
+
+  /* Bottom Sheets */
+  sheetBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.68)',
+    justifyContent: 'flex-end',
+  },
+  sheetBox: {
+    backgroundColor: '#141311',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderColor: THEME.border,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 34,
+    maxHeight: '72%',
+  },
+  sheetHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: THEME.border,
+    alignSelf: 'center',
+    marginBottom: 14,
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+  },
+  sheetTitle: {
+    color: THEME.text,
+    fontSize: 18,
+    fontWeight: '600',
+  },
+  sheetScroll: { maxHeight: 340 },
+  monthOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 48,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    marginBottom: 4,
+  },
+  monthOptionActive: {
+    backgroundColor: THEME.goldFill,
+  },
+  monthOptionText: {
+    color: THEME.text,
+    fontSize: 16,
+    fontWeight: '500',
+    fontVariant: ['tabular-nums'],
+  },
+  monthOptionTextActive: {
+    color: THEME.gold,
+    fontWeight: '600',
+  },
+  monthOptionNote: {
+    color: THEME.muted,
+    fontSize: 13,
+    marginTop: 2,
+  },
+  infoBody: { gap: 14 },
+  infoParagraph: {
+    color: THEME.textSoft,
+    fontSize: 14,
+    lineHeight: 22,
+  },
+  sheetDoneBtn: {
+    marginTop: 22,
+    minHeight: 46,
+    borderRadius: 12,
+    backgroundColor: THEME.goldFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetDoneText: {
+    color: THEME.gold,
+    fontSize: 15,
+    fontWeight: '600',
+  },
 })

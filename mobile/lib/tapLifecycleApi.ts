@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { isCompletedReportMonth } from './tapMonthlyReport'
 
 export type TapLifecycleAction =
   | 'assign'
@@ -108,6 +109,8 @@ export type TapLifecycleSessions = {
 export type TapMonthlyView = 'started' | 'ended' | 'month_end'
 export type TapMonthlyCycle = {
   session_id: string
+  drink_id?: string | null
+  brewery_name?: string | null
   drink_name: string | null
   raw_style: string | null
   style_group_key: string
@@ -153,6 +156,7 @@ export type TapMonthlyReport = {
     month_end_count: number
   }
   views: Record<TapMonthlyView, string[]>
+  drink_images?: Record<string, string>
   cycles: TapMonthlyCycle[]
   style_groups: TapMonthlyStyleGroup[]
 }
@@ -332,6 +336,7 @@ export async function listTapLifecycleSessions(
 }
 
 export async function getTapMonthlyReport(tenantId: string, month: string): Promise<TapMonthlyReport> {
+  if (!isCompletedReportMonth(month)) throw new Error('仅可查看已结束的北京时间自然月')
   const { data, error } = await supabase.rpc('get_tap_lifecycle_monthly_report', {
     p_tenant_id: tenantId, p_month: month,
   })
@@ -352,11 +357,11 @@ export async function getTapMonthlyDetail(
     p_tenant_id: report.tenant_id, p_month: report.month, p_session_id: sessionId,
     p_view: view, p_report_version: report.report_version,
   })
-  if (error) throw new Error('暂时无法读取周期详情')
+  if (error) throw new Error('暂时无法读取在枪详情')
   if (data?.ok === false && data.code === 'report_changed') return { ok: false, code: 'report_changed' }
   if (data?.ok !== true || data.session_id !== sessionId
       || data.report_version !== report.report_version || !Array.isArray(data.timeline)) {
-    throw new Error('周期详情不完整')
+    throw new Error('在枪详情不完整')
   }
   return data as TapMonthlyDetail
 }

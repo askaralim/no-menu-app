@@ -154,14 +154,15 @@ function operationDetail(operation: TapLifecycleOperation): string | null {
 function clearLabel(reason: string | null | undefined): string {
   switch (reason) {
     case 'sold_out':
-      return '售罄结束'
+      return '结束供应 · 售罄'
     case 'archive':
     case 'archived':
-      return '归档下枪'
+      return '结束供应 · 酒款归档'
+    case 'clear':
     case 'manual_clear':
-      return '手动下枪'
+      return '结束供应 · 清空酒头'
     default:
-      return '下枪'
+      return '结束供应'
   }
 }
 
@@ -241,7 +242,7 @@ function operationVisual(operation: TapLifecycleOperation): OperationVisual {
       }
     case 'archive':
       return {
-        title: withTap('归档下枪', operation.from_tap),
+        title: withTap('结束供应 · 酒款归档', operation.from_tap),
         detail,
         icon: 'archive-outline',
         color: THEME.faint,
@@ -380,7 +381,7 @@ function OperationRow({ operation, last }: { operation: TapLifecycleOperation; l
         ) : null}
         {meta ? <Text style={styles.operationMeta}>{meta}</Text> : null}
         {isUnclassified ? (
-          <Text style={styles.unclassifiedText}>历史起点不完整 · 不计算相关周期时长</Text>
+          <Text style={styles.unclassifiedText}>缺上枪时间 · 无法计算在枪时长</Text>
         ) : null}
         {showsDuration ? (
           <Text style={styles.operationDuration}>
@@ -552,14 +553,14 @@ export default function TapDataScreen() {
               activeOpacity={0.75}
               style={styles.sessionsLink}
               accessibilityRole="button"
-              accessibilityLabel="查看在枪周期"
+              accessibilityLabel="查看在枪记录"
             >
               <View style={styles.sessionsLinkIcon}>
                 <Ionicons name="time-outline" size={19} color={THEME.gold} />
               </View>
               <View style={styles.sessionsLinkBody}>
-                <Text style={styles.sessionsLinkTitle}>在枪周期</Text>
-                <Text style={styles.sessionsLinkText}>查看已完成与进行中的准确周期</Text>
+                <Text style={styles.sessionsLinkTitle}>在枪记录</Text>
+                <Text style={styles.sessionsLinkText}>查当前在枪与最近结束的记录</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={THEME.faint} />
             </TouchableOpacity>
@@ -575,7 +576,7 @@ export default function TapDataScreen() {
               </View>
               <View style={styles.sessionsLinkBody}>
                 <Text style={styles.sessionsLinkTitle}>酒单月报</Text>
-                <Text style={styles.sessionsLinkText}>按自然月回看风格轮转和全部周期</Text>
+                <Text style={styles.sessionsLinkText}>查看每月结束的在枪周期和风格统计</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={THEME.faint} />
             </TouchableOpacity>
@@ -598,12 +599,12 @@ export default function TapDataScreen() {
           </View>
           <View style={styles.metricGrid}>
             <MetricCard label="上枪" value={visibleOverview.counts.assign} />
-            <MetricCard label="下枪" value={visibleOverview.counts.clear} />
+            <MetricCard label="结束供应" value={visibleOverview.counts.clear} />
             <MetricCard label="换酒" value={visibleOverview.counts.replace} />
             <MetricCard label="移枪" value={visibleOverview.counts.move} />
             <MetricCard label="换桶" value={visibleOverview.counts.keg_change} />
           </View>
-          <Text style={styles.metricFootnote}>换酒会同时计入一次上枪和一次下枪。</Text>
+          <Text style={styles.metricFootnote}>换酒会同时计入一次上枪和一次结束供应。</Text>
 
           <View style={styles.sectionHeading}>
             <Text style={styles.sectionTitle}>操作记录</Text>
@@ -618,7 +619,7 @@ export default function TapDataScreen() {
             <View style={styles.emptyCard}>
               <Ionicons name="receipt-outline" size={28} color={THEME.faint} />
               <Text style={styles.emptyTitle}>还没有准确操作记录</Text>
-              <Text style={styles.emptyText}>在酒单中完成上枪、换酒、换桶、下枪或移枪后，记录会出现在这里。</Text>
+              <Text style={styles.emptyText}>在酒单中完成上枪、换酒、换桶、结束供应或移枪后，记录会出现在这里。</Text>
             </View>
           ) : (
             operationGroups.map((group) => (

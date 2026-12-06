@@ -77,7 +77,8 @@ export async function loadOwnerTaplist(
   tenantId?: string | null,
   signal?: AbortSignal,
 ): Promise<OwnerTaplistPayload> {
-  let payloadRequest = supabase.rpc(breweryReadRpc('get_owner_taplist_payload'), {
+  let payloadRequest = supabase.rpc('get_pos_taplist_payload', {
+    p_canonical: process.env.EXPO_PUBLIC_CANONICAL_BREWERIES === '1',
     p_tenant_id: tenantId ?? null,
   })
   if (signal) payloadRequest = payloadRequest.abortSignal(signal)

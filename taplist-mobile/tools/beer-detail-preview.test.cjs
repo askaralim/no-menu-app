@@ -29,11 +29,11 @@ test('store preview keeps the artwork mounted, gates actions, and yields to an e
   let slug = 'bar-a'
   const imports = {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
-    'react-native': { ...Object.fromEntries(['ActivityIndicator','Pressable','ScrollView','Text','View'].map(k => [k,k])), StyleSheet: { create: x => x } },
+    'react-native': { ...Object.fromEntries(['ActivityIndicator','Pressable','Modal','ScrollView','Text','View'].map(k => [k,k])), StyleSheet: { create: x => x } },
     'expo-router': { useLocalSearchParams: () => ({ slug, drinkId: drink.id }) },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0 }) },
     '@tanstack/react-query': { useQueryClient: () => client, useQuery: ({ queryKey }) => queryKey[0] === 'taplist' ? detail : {} },
-    '@expo/vector-icons/FontAwesome': { default: 'Icon' },
+    '@expo/vector-icons/FontAwesome': { __esModule: true, default: 'Icon' },
     '@/constants/design': { palette: {}, typography: {}, spacing: {} },
     '@/lib/types': load('../lib/types.ts', {}),
     '@/lib/ossImageUrl': load('../lib/ossImageUrl.ts', {}),
@@ -42,12 +42,13 @@ test('store preview keeps the artwork mounted, gates actions, and yields to an e
     '@/lib/i18n': { useLanguage: () => ({ language: 'zh', localized: x => x }), tr: (_, zh) => zh },
     '@/lib/formatTaplist': { displayServingOptions: x => x, formatPrimaryBrewery: () => '' },
   }
-  for (const name of ['AtmosphereImage','BackButton','RefreshNotice','BeerRoadmapSection','DrinkRecordSuccessSheet','ShareImagePreviewModal','ShareableBeerImage']) {
+  for (const name of ['CachedImage','AtmosphereImage','BackButton','RefreshNotice','BeerRoadmapSection','DrinkRecordSuccessSheet','ShareImagePreviewModal','ShareableBeerImage']) {
     imports['@/components/taplist/' + name] = { [name]: name }
   }
   imports['@/components/taplist/DrinkLightSection'] = {
     useDrinkLightController: () => ({}), DrinkLightAction: 'DrinkLightAction', DrinkLightFeedback: 'DrinkLightFeedback',
   }
+  imports['@/components/taplist/BeerPoster'] = load('../components/taplist/BeerPoster.tsx', imports)
   const Screen = load('../app/bar/[slug]/beer/[drinkId].tsx', imports).default
   let tree
   const render = () => act(() => {
@@ -58,6 +59,19 @@ test('store preview keeps the artwork mounted, gates actions, and yields to an e
   await render()
   const hero = tree.root.findByType('AtmosphereImage')
   assert.match(hero.props.placeholder.uri, /nm-thumb/)
+  await act(() => hero.parent.props.onPress())
+  const poster = tree.root.findByType('CachedImage')
+  assert.equal(poster.props.source, drink.image_url)
+  assert.equal(poster.props.contentFit, 'contain')
+  assert.equal(poster.props.enableLiveTextInteraction, false)
+  await act(() => poster.parent.props.onPress())
+  assert.equal(tree.root.findAllByType('Modal').length, 0)
+  await act(() => hero.parent.props.onPress())
+  await act(() => tree.root.findByProps({ accessibilityLabel: '关闭海报' }).props.onPress())
+  assert.equal(tree.root.findAllByType('Modal').length, 0)
+  await act(() => hero.parent.props.onPress())
+  await act(() => tree.root.findByType('Modal').props.onRequestClose())
+  assert.equal(tree.root.findAllByType('Modal').length, 0)
   assert.match(JSON.stringify(tree.toJSON()), /Beer A/)
   assert.equal(tree.root.findAllByType('DrinkLightAction').length, 0)
   assert.equal(tree.root.findAllByType('ShareableBeerImage').length, 0)

@@ -17,7 +17,7 @@ const privacyPolicyUrl =
   (Constants.expoConfig?.extra as { privacyPolicyUrl?: string } | undefined)?.privacyPolicyUrl?.trim() ||
   'https://nomenuapp.com/privacy'
 const termsUrl = privacyPolicyUrl.replace(/\/privacy\/?$/, '/terms')
-const contactNumber = '15998568171'
+const wechatId = 'nomenuapp'
 
 export default function AboutScreen() {
   const { language, localized } = useLanguage()
@@ -72,21 +72,10 @@ export default function AboutScreen() {
           <View style={styles.row}>
             <View style={styles.rowCopy}>
               <Text style={styles.rowTitle}>{tr(language, '酒吧入驻与信息更正', 'Bar onboarding and corrections')}</Text>
-              <Text style={styles.rowDescription}>{tr(language, `添加微信 ${contactNumber}`, `WeChat: ${contactNumber}`)}</Text>
+              <Text style={styles.rowDescription}>{tr(language, '微信号', 'WeChat ID')}</Text>
             </View>
-            <Text selectable style={styles.link}>{contactNumber}</Text>
+            <Text selectable style={styles.link}>{wechatId}</Text>
           </View>
-          <Pressable
-            style={({ pressed }) => [styles.row, styles.rowBorder, pressed && styles.pressed]}
-            onPress={() => void Linking.openURL(`tel:${contactNumber}`)}
-            accessibilityRole="button"
-            accessibilityLabel={tr(language, `拨打 No Menu 电话 ${contactNumber}`, `Call No Menu at ${contactNumber}`)}>
-            <View style={styles.rowCopy}>
-              <Text style={styles.rowTitle}>{tr(language, '电话联系', 'Call us')}</Text>
-              <Text style={styles.rowDescription}>{contactNumber}</Text>
-            </View>
-            <FontAwesome name="phone" size={17} color={palette.tungsten} />
-          </Pressable>
         </View>
       </View>
 

@@ -29,13 +29,6 @@ export function shareableFullTaplistDrinks(draft: TaplistDraft): DraftDrink[] {
       .filter((category) => category.enabled && category.is_public_visible)
       .map((category) => category.id),
   )
-  const groupOrder: Record<DraftDrink['public_status'], number> = {
-    new: 0,
-    available: 0,
-    low: 0,
-    coming_soon: 1,
-    sold_out: 2,
-  }
 
   return draft.drinks
     .filter(
@@ -46,11 +39,22 @@ export function shareableFullTaplistDrinks(draft: TaplistDraft): DraftDrink[] {
         drink.public_sort_order >= 1 &&
         (!drink.category_id || visibleCategoryIds.has(drink.category_id)),
     )
-    .sort((a, b) => {
-      const groupDifference = groupOrder[a.public_status] - groupOrder[b.public_status]
-      if (groupDifference) return groupDifference
-      return (a.public_sort_order ?? 0) - (b.public_sort_order ?? 0)
-    })
+    .sort((a, b) => (a.public_sort_order ?? 0) - (b.public_sort_order ?? 0))
+}
+
+export function originName(drink: DraftDrink): string {
+  if (drink.profile.linked_brewery_origin !== undefined) return drink.profile.linked_brewery_origin ?? ''
+  return (drink.profile.origin_city || drink.profile.country || '').trim()
+}
+
+export function breweryOriginName(drink: DraftDrink, brewery?: string): string {
+  const brewer = (brewery ?? breweryName(drink)).trim()
+  const origin = originName(drink)
+  return [origin, brewer === '未知酒厂' && origin ? '' : brewer].filter(Boolean).join(' · ')
+}
+
+export function abvLabel(drink: DraftDrink): string {
+  return typeof drink.profile.abv === 'number' ? `ABV ${formatNumber(drink.profile.abv)}%` : ''
 }
 
 export function breweryName(drink: DraftDrink): string {
@@ -84,7 +88,12 @@ export function styleAndAbvValue(drink: DraftDrink): string {
     .join(' · ')
 }
 
-export function sharePrices(drink: DraftDrink, showPrices: boolean): string[] {
+export type SharePriceItem = {
+  detail: string
+  price: string
+}
+
+export function sharePriceItems(drink: DraftDrink, showPrices: boolean): SharePriceItem[] {
   if (!showPrices) return []
   return drink.servings
     .filter((serving) => !serving._deleted && serving.is_active && Number(serving.price) > 0)
@@ -98,8 +107,17 @@ export function sharePrices(drink: DraftDrink, showPrices: boolean): string[] {
       const details = [label, volume].filter(
         (value, index, values) => value && values.indexOf(value) === index,
       )
-      return `${details.length ? `${details.join(' ')} ` : ''}¥${formatNumber(Number(serving.price))}`
+      return {
+        detail: details.join(' '),
+        price: `¥${formatNumber(Number(serving.price))}`,
+      }
     })
+}
+
+export function sharePrices(drink: DraftDrink, showPrices: boolean): string[] {
+  return sharePriceItems(drink, showPrices).map((item) =>
+    item.detail ? `${item.detail} ${item.price}` : item.price,
+  )
 }
 
 export function buildTonightShareText(
@@ -137,6 +155,21 @@ export function posterDate(date = new Date()): string {
   const value = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find((part) => part.type === type)?.value || ''
   return `${value('year')}.${value('month')}.${value('day')}`
+}
+
+export function posterTimestamp(date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(date)
+  const value = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value || ''
+  return `${value('year')}.${value('month')}.${value('day')} ${value('hour')}:${value('minute')}`
 }
 
 function formatNumber(value: number): string {

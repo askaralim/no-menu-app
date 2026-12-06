@@ -8,8 +8,9 @@ The product is a Chinese-first real-time craft beer discovery app for supported 
 combines public bar tap lists with a private personal drink history called **我的 TAP**.
 
 Monorepo ops index: [`../docs/INDEX.md`](../docs/INDEX.md).  
-Sibling POS (**No Menu Tonight**, `mobile/`) App Store `1.1.2` is **approved / live** — do not confuse ASC docs with this consumer app.
+Sibling POS (**No Menu Tonight**, `mobile/`) has a published merchant 酒单月报 production OTA, confirmed working on the product owner’s phone. Its App Store binary and runtime status must be checked separately; do not confuse this merchant report with consumer 我的 TAP or this app’s ASC records.
 Sibling WeChat mini program: [`no-menu-miniprogram`](/Users/askar/Documents/code/demo/no-menu-miniprogram).
+As of 2026-12-07, mini program **1.6.0 is submitted for WeChat review**, including merchant monthly reports, image preview, logo cropping and poster updates. It is not confirmed approved/released; its current public version is 1.5.5. The mini program is a separate repository with its own `AGENTS.md` and release records.
 
 ## Release status
 

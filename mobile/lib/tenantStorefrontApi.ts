@@ -13,6 +13,7 @@ export type TenantStorefront = {
   address: string | null
   description: string | null
   cover_image_url: string | null
+  logo_url: string | null
   tag_keys: string[]
 }
 
@@ -25,7 +26,7 @@ export async function getBarTagCatalog(): Promise<BarTagDefinition[]> {
 export async function loadTenantStorefront(tenantId: string): Promise<TenantStorefront> {
   const [{ data: row, error }, { data: tags, error: tagError }] = await Promise.all([
     supabase.from('tenants')
-      .select('display_name,district,address,description,cover_image_url')
+      .select('display_name,district,address,description,cover_image_url,logo_url')
       .eq('id', tenantId).single(),
     supabase.from('tenant_bar_tags').select('tag_key').eq('tenant_id', tenantId),
   ])
@@ -38,6 +39,7 @@ export async function loadTenantStorefront(tenantId: string): Promise<TenantStor
     address: row?.address ?? null,
     description: row?.description ?? null,
     cover_image_url: row?.cover_image_url ?? null,
+    logo_url: row.logo_url ?? null,
     tag_keys: (tags || []).map((t) => t.tag_key as string),
   }
 }
@@ -50,13 +52,15 @@ export async function saveTenantStorefront(
     address: string
     description: string
     tag_keys: string[]
+    logo_url?: string
     /** Optional; omit to let RPC preserve existing cover (null arg = unchanged). */
     cover_image_url?: string | null
   },
 ): Promise<void> {
   // Prefer explicit values; otherwise omit (SQL NULL) so RPC keeps current row values.
   // Empty string still clears cover when passed intentionally (admin).
-  const { error } = await supabase.rpc('pos_save_store_profile', {
+  const { error } = await supabase.rpc(input.logo_url ? 'save_store_profile_with_logo' : 'pos_save_store_profile', {
+    ...(input.logo_url ? { p_logo_url: input.logo_url } : {}),
     p_tenant_id: tenantId,
     p_display_name: input.display_name,
     p_district: input.district,

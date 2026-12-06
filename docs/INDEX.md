@@ -2,11 +2,21 @@
 
 **2026-11-26 本对话收口：** 推荐、客户端发布与消费者采集核心交付已完成；11/22 生产收数证据和仍未完成的独立后续项统一留档于 [每日访问收口记录](../services/consumer-intelligence/DAILY_VISITS.md#2026-11-26-对话收口依据-1122-核验不是今日实时检查)。不代表本索引中的其他并行任务已完成。
 
-Last updated: 2026-11-30（Taplist 1.4.0 与小程序 1.5.4 已通过审核并上线）。
+Last updated: 2026-12-07（Taplist iOS 生产 OTA 已发布，小程序 1.6.0 已提交审核）。
+
+## 2026-12-07 客户端发布进度
+
+| 客户端 | 发布方式 | 本轮已记录的改动 |
+| --- | --- | --- |
+| 微信小程序 | [1.6.0 已合并提交微信审核](../../no-menu-miniprogram/docs/releases/2026-12-07-v1.6.0-candidate.md)，等待结果 | 酒款详情支持全屏查看完整海报，双指缩放至 4 倍，轻点图片或右上角 × 关闭，长按不弹菜单。关闭按钮按图片边界定位并避开微信胶囊。商户端酒单图片改动见下方 12 月 5 日记录。 |
+| Taplist iOS | [生产 OTA 已发布](../taplist-mobile/docs/APP_STORE_CONNECT_1.4.0.md#2026-12-07-ios-生产-ota) | 酒吧酒单和酒款库的详情页均支持轻点海报看全图，轻点图片或 × 关闭，长按不弹菜单。「我的 → 关于」移除电话入口，中英文均显示微信号 `nomenuapp`。iOS 首页酒吧搜索框随键盘自动避让。 |
+| Tonight POS | OTA | 商户端「完整酒单」与「今晚上新」高清 PNG 导出优化，范围与真机验证情况见下方 12 月 5 日记录。 |
+
+小程序海报模板和样式已编译，7 项详情页测试通过。Taplist 类型检查和海报预览回归测试通过。待真机复核小程序缩放、长按和关闭按钮与胶囊的间距，以及 Taplist 海报手势和 iOS 键盘弹出、收起后的布局。
 
 **2026-11-30 上线状态：** 产品负责人确认 Taplist iOS `1.4.0` 与微信小程序 `1.5.4` 均已通过审核并上线。Taplist TestFlight 已由用户验证；小程序体验版已完成测试，ECS 已核对两端正式版搜索完成和 Taplist 结果点击。上一正式版本分别为 `1.3.2`（build 48）和 `1.5.3`。见 [Taplist 发布记录](../taplist-mobile/docs/APP_STORE_CONNECT_1.4.0.md) 与 [小程序发布记录](../../no-menu-miniprogram/docs/releases/2026-11-30-v1.5.4.md)。
 
-**POS 酒单图片（2026-11-22）**　产品负责人已确认 iOS 生产环境验证通过。「完整酒单」和「今晚上新」均可导出无二维码图片。二维码选项独占一行，按钮文字保持单行。见[商家操作说明](../supabase/OWNER_USER_GUIDE.md#导出酒单图片)。
+**POS & 小程序酒单图片重构（2026-12-05 本地已验证；小程序已随 1.6.0 提审，POS 待 OTA）：** POS (`FullTaplistPoster` / `TonightSharePoster` / `TonightShareSheet`) 与小程序 (`menu-export` / `tonight-share`) 已统一为高清 PNG 导出与一致卡片视觉：双端均支持深色/浅色主题及「不加入 / 网页码 / 小程序码」三选一；完整酒单按酒头序号左到右排列，横版 4:3 单页最多 16 款（超 16 款均分分页）；今晚上新 3:4 海报按 1–5 款自适应版式（1 款大竖卡、2/3/5 款四角平衡横卡、4 款 2×2 网格），统一卡片右上角状态标签并全档支持酒款简介。POS 端同步修复了离线高分截图清晰度、双栏末行单卡对齐及切换酒款后按钮卡加载问题。产品负责人已完成 POS 与小程序实机图片核验。见[商家操作说明](../supabase/OWNER_USER_GUIDE.md#导出酒单图片)。
 
 **消费者搜索重构（2026-11-22，已上线）：** 搜索范围冻结为本城公开酒吧及当前在售酒款；Supabase 私有导出 RPC、独立 ECS Search/RDS 和公网路由已发布，Taplist 已有生产 OTA 接入；小程序 `1.5.4` 已接入并上线。新版搜索采集已于 11/30 部署。架构、口径、识别规则、验收和回退见[搜索设计与实施记录](SEARCH_ECS_REFACTOR_2026-11-22.md)。
 
@@ -229,7 +239,7 @@ POS 1.0.0 round deliberately deferred these; do not treat as review blockers.
 | Surface | Path | Bundle / notes |
 |---------|------|----------------|
 | Tonight (POS / owner) | `mobile/` | `com.taklip.nomenuapp` — **1.1.2 (build 24) + production OTA**，11/22 OTA 包含换桶入口修复 |
-| No Menu (consumer) | `taplist-mobile/` | `com.nomenuapp.taplist` — **1.4.0 App Store live** |
-| No Menu (微信小程序) | `../no-menu-miniprogram/` | `1.5.4` 正式上线（上一版 `1.5.3`） |
+| No Menu (consumer) | `taplist-mobile/` | `com.nomenuapp.taplist` — **1.4.0 App Store live**，12 月 7 日 iOS 生产 OTA 已发布 |
+| No Menu (微信小程序) | `../no-menu-miniprogram/` | `1.5.5` 正式版；`1.6.0` 审核中 |
 | Admin / platform web | `app/` | Next static export；Web 酒单新增与商品池创建不再录入产品级产地，编辑旧酒款时保留既有 `profile.country` |
 | Public web menu | `../taplist-web/` | `/bar/{slug}`, `/tonight`, `/support`; cookieless QR analytics live |

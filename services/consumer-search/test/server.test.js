@@ -44,7 +44,7 @@ async function withServer(pool, fn) {
   await fn(request, logs)
 }
 
-test('serves cities, discovery and one typed search result without logging query text', async () => {
+test('logs the original text and city for completed first-page searches including misses', async () => {
   await withServer(fakePool(), async (request, logs) => {
     const cities = (await request({ url: '/api/search/v1/cities' })).json()
     assert.equal(cities.cities[0].city_code, 'shanghai')
@@ -55,7 +55,20 @@ test('serves cities, discovery and one typed search result without logging query
     assert.equal(response.status, 200)
     assert.equal(result.intent, 'bar')
     assert.equal(result.results[0].slug, 'beervibe')
-    assert.equal(JSON.stringify(logs).includes('BEERVIBE'), false)
+    assert.equal(logs.at(-1).requestId, result.requestId)
+    assert.equal(logs.at(-1).query, 'BEERVIBE')
+    assert.equal(logs.at(-1).result_count, 1)
+    const original = '  查无此酒  '
+    const query = extra => request({ url: '/api/search/v1/query', method: 'POST', body: { city_code: 'beijing', query: original, ...extra } })
+    const miss = (await query({})).json()
+    assert.deepEqual(logs.at(-1), {
+      event: 'search_request', requestId: miss.requestId, route: 'query', status: 200,
+      duration_ms: logs.at(-1).duration_ms, query: original, city_code: 'beijing',
+      intent: 'beer', result_count: 0, data_as_of: miss.data_as_of, city_item_count: 0,
+    })
+    await query({ offset: 20 })
+    await query({ style_group_id: 'ipa' })
+    assert.equal(logs.filter(entry => 'query' in entry).length, 2)
   })
 })
 

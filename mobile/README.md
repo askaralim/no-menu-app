@@ -3,6 +3,8 @@
 Home-screen / App Store display name: **No Menu Tonight** (`expo.name` in `app.json`).  
 App Store subtitle (listed v1): **酒吧实时酒单管理**.  
 
+**2026-12-07 · 门店 Logo 待发 POS OTA** — 商家可在「门店 → 基本信息」上传、裁剪和更换 Logo。线上已执行[门店 Logo 迁移](../supabase/migrations/20261206134941_tenant_storefront_logo.sql)，并已部署支持门店 Logo 路径的 `media-upload`。小程序端已随 1.6.0 提交微信审核。POS 已通过类型检查和 Logo 上传回归测试，iPhone 真机仍待复测双指缩放、保存后返回门店，以及重新进入后的 Logo 回显。见[商家操作说明](../supabase/OWNER_USER_GUIDE.md#上传或更换门店-logo)。
+
 **2026-11-22 · POS iOS production OTA** — 产品负责人已确认酒单图片更新通过线上验证。商家导出「完整酒单」或「今晚上新」时可选「不加入二维码」，默认仍为「网页码」。二维码选项已加宽，文字单行显示。见[商家操作说明](../supabase/OWNER_USER_GUIDE.md#导出酒单图片)。
 
 **Status (2026-11-03): App Store `1.1.2` build 24 + production OTA live.** The current OTA includes beer-label recognition, unified drink entry, product-pool search parity, multi-store switching, tap lifecycle and keg records, paginated operation history, brewery labels, safe operator names and the lightweight new-feature reminder. Follow-up hotfixes for the iOS Modal transition and preserving the target tap through recognition/save are verified in production.

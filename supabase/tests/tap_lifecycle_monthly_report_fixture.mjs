@@ -9,4 +9,6 @@ if (!view) throw new Error('Missing lifecycle view definition')
 process.stdout.write(read('./tap_lifecycle_monthly_report.sql')
   .replace('\\ir monthly_report_fixture_view', () => view)
   .replace('\\ir ../migrations/20261201092537_tap_lifecycle_monthly_report.sql',
-    () => read('../migrations/20261201092537_tap_lifecycle_monthly_report.sql')))
+    () => read('../migrations/20261201092537_tap_lifecycle_monthly_report.sql'))
+  .replace('\\ir ../migrations/20261204032138_tap_monthly_review_drink_identity.sql',
+    () => read('../migrations/20261204032138_tap_monthly_review_drink_identity.sql')))

@@ -1,0 +1,8 @@
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.tenants WHERE id='c977247a-0d53-47a4-88d6-4c7e793106a4' AND slug='hn-sy-xiajiuguan' AND status='active' AND is_public_visible) THEN RAISE EXCEPTION 'Tenant binding changed'; END IF;
+  IF EXISTS (SELECT 1 FROM public.tenant_qr_links WHERE (qr_code='PN4NHKA5' OR (tenant_id='c977247a-0d53-47a4-88d6-4c7e793106a4' AND placement='venue' AND enabled)) AND ROW(qr_code,tenant_id,tenant_slug,placement,version,enabled,label,image_path,image_url,mini_program_code_url) IS DISTINCT FROM ROW('PN4NHKA5','c977247a-0d53-47a4-88d6-4c7e793106a4'::uuid,'hn-sy-xiajiuguan','venue',1,true,'夏酒馆Summer Taproom','c977247a-0d53-47a4-88d6-4c7e793106a4/qr/no-menu-qr-hn-sy-xiajiuguan-PN4NHKA5.png','https://img.nomenuapp.com/prod/tenants/c977247a-0d53-47a4-88d6-4c7e793106a4/qr/no-menu-qr-hn-sy-xiajiuguan-PN4NHKA5.png','https://img.nomenuapp.com/prod/tenants/c977247a-0d53-47a4-88d6-4c7e793106a4/qr/weapp/release/no-menu-weapp-v1-PN4NHKA5.jpg')) THEN RAISE EXCEPTION 'QR binding conflict'; END IF;
+  INSERT INTO public.tenant_qr_links (qr_code,tenant_id,tenant_slug,placement,version,enabled,label,image_path,image_url,mini_program_code_url)
+  VALUES ('PN4NHKA5','c977247a-0d53-47a4-88d6-4c7e793106a4'::uuid,'hn-sy-xiajiuguan','venue',1,true,'夏酒馆Summer Taproom','c977247a-0d53-47a4-88d6-4c7e793106a4/qr/no-menu-qr-hn-sy-xiajiuguan-PN4NHKA5.png','https://img.nomenuapp.com/prod/tenants/c977247a-0d53-47a4-88d6-4c7e793106a4/qr/no-menu-qr-hn-sy-xiajiuguan-PN4NHKA5.png','https://img.nomenuapp.com/prod/tenants/c977247a-0d53-47a4-88d6-4c7e793106a4/qr/weapp/release/no-menu-weapp-v1-PN4NHKA5.jpg') ON CONFLICT (qr_code) DO NOTHING;
+END;
+$$;

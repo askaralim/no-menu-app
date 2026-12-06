@@ -314,6 +314,7 @@ export default function TonightScreen() {
     <ScrollView
       style={styles.screen}
       contentInsetAdjustmentBehavior="never"
+      automaticallyAdjustKeyboardInsets
       onScroll={() => feedScrollObserver.current?.()}
       scrollEventThrottle={32}
       refreshControl={

@@ -9,6 +9,7 @@ import {
   Image,
   Platform,
 } from 'react-native'
+import { LogoCropEditor } from '../../../components/house/LogoCropEditor'
 import * as ImagePicker from 'expo-image-picker'
 import { useRouter } from 'expo-router'
 import { useAuth } from '../../../lib/authProvider'
@@ -26,6 +27,7 @@ import {
   TAPLIST_IMAGE_SOURCE_MAX_BYTES,
   translateImageUploadError,
   uploadTenantCoverImageFromAsset,
+  uploadTenantLogo,
   type LocalImageAsset,
 } from '../../../lib/taplistMedia'
 
@@ -49,6 +51,11 @@ function ProfileForm({ tenantId }: { tenantId: string }) {
   const [catalog, setCatalog] = useState<BarTagDefinition[]>([])
   const [selectedKeys, setSelectedKeys] = useState<string[]>([])
   const [coverImageUrl, setCoverImageUrl] = useState<string | null>(null)
+  const [logoUrl, setLogoUrl] = useState<string | null>(null)
+  const [failedLogoUri, setFailedLogoUri] = useState<string | null>(null)
+  const [pendingLogo, setPendingLogo] = useState<string | null>(null)
+  const previewLogo = pendingLogo || logoUrl
+  const [logoSource, setLogoSource] = useState<{ uri: string; ratio: number } | null>(null)
   const [pendingCover, setPendingCover] = useState<LocalImageAsset | null>(null)
 
   const load = useCallback(async () => {
@@ -66,6 +73,8 @@ function ProfileForm({ tenantId }: { tenantId: string }) {
       setDescription(store.description || '')
       setCoverImageUrl(store.cover_image_url)
       setPendingCover(null)
+      setLogoUrl(store.logo_url)
+      setPendingLogo(null)
       setSelectedKeys(store.tag_keys)
       setCatalog(tags)
     } catch (e: any) {
@@ -93,6 +102,7 @@ function ProfileForm({ tenantId }: { tenantId: string }) {
     if (!tenantId || saving) return
     setSaving(true)
     try {
+      const uploadedLogoUrl = pendingLogo ? await uploadTenantLogo(tenantId, pendingLogo) : undefined
       const uploadedCoverUrl = pendingCover
         ? await uploadTenantCoverImageFromAsset(tenantId, pendingCover)
         : undefined
@@ -104,14 +114,19 @@ function ProfileForm({ tenantId }: { tenantId: string }) {
         description,
         tag_keys: selectedKeys,
         cover_image_url: uploadedCoverUrl,
+        logo_url: uploadedLogoUrl,
       })
       if (!mounted.current) return
+      if (uploadedLogoUrl) {
+        setLogoUrl(uploadedLogoUrl)
+        setPendingLogo(null)
+      }
       await refreshMembership()
       if (!mounted.current) return
       Alert.alert('已保存', '门店资料已更新', [
         {
           text: '好的',
-          onPress: () => router.replace('/(tabs)/house'),
+          onPress: () => router.dismissTo('/(tabs)/house'),
         },
       ])
     } catch (e: any) {
@@ -137,19 +152,25 @@ function ProfileForm({ tenantId }: { tenantId: string }) {
     return true
   }
 
-  const pickCoverImage = async () => {
+  const pickImage = async (kind: 'cover' | 'logo') => {
     if (saving || !(await ensurePhotoLibraryPermission())) return
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         allowsEditing: false,
-        quality: 0.8,
+        quality: kind === 'logo' ? 1 : 0.8,
         exif: false,
       })
       if (result.canceled || !result.assets?.[0]) return
       const asset = result.assets[0]
       if (asset.fileSize != null && asset.fileSize > TAPLIST_IMAGE_SOURCE_MAX_BYTES) {
         Alert.alert('图片过大', '原图不能超过 5MB，请换一张或压缩后再传。')
+        return
+      }
+      if (kind === 'logo') {
+        const size = asset.width > 0 && asset.height > 0 ? asset : await Image.getSize(asset.uri)
+        if (!(size.width > 0 && size.height > 0)) throw new Error('无法读取 Logo 尺寸')
+        setLogoSource({ uri: asset.uri, ratio: size.width / size.height })
         return
       }
       setPendingCover({
@@ -198,6 +219,23 @@ function ProfileForm({ tenantId }: { tenantId: string }) {
         />
       </Card>
 
+      <SectionLabel>门店 Logo</SectionLabel>
+      <Card>
+        <Text style={styles.hint}>可选，原图最多 5MB。选择图片后可调整方形裁剪范围和底色。</Text>
+        {previewLogo && (previewLogo === failedLogoUri ? (
+          <Text style={styles.logoError}>Logo 加载失败，请重新打开页面或更换图片。</Text>
+        ) : (
+          <Image key={previewLogo} source={{ uri: previewLogo }} style={styles.logoPreview} resizeMode="contain"
+            onError={() => setFailedLogoUri(previewLogo)} />
+        ))}
+        {pendingLogo ? <Text style={styles.pendingHint}>保存门店资料后生效</Text> : null}
+        <Button label={pendingLogo || logoUrl ? '更换 Logo' : '选择 Logo'} variant="secondary"
+          disabled={saving} onPress={() => void pickImage('logo')} />
+      </Card>
+
+      {logoSource && <LogoCropEditor source={logoSource} onCancel={() => setLogoSource(null)}
+        onConfirm={uri => { setPendingLogo(uri); setLogoSource(null) }} />}
+
       <SectionLabel>门店图片</SectionLabel>
       <Card>
         <Text style={styles.hint}>
@@ -219,7 +257,7 @@ function ProfileForm({ tenantId }: { tenantId: string }) {
           variant="secondary"
           icon="image-outline"
           disabled={saving}
-          onPress={() => void pickCoverImage()}
+          onPress={() => void pickImage('cover')}
           style={{ marginTop: SPACING.md }}
         />
         {pendingCover ? <Text style={styles.pendingHint}>新图片将在保存门店资料时上传。</Text> : null}
@@ -278,6 +316,8 @@ const styles = StyleSheet.create({
   tagChipOn: { backgroundColor: THEME.goldFill, borderColor: THEME.goldBorder },
   tagText: { color: THEME.muted, fontSize: 13 },
   tagTextOn: { color: THEME.gold, fontWeight: '600' },
+  logoPreview: { alignSelf: 'center', width: 180, height: 180, marginVertical: SPACING.sm },
+  logoError: { color: THEME.muted, textAlign: 'center', marginVertical: SPACING.sm },
   coverPreview: { width: '100%', aspectRatio: 4 / 3, borderRadius: RADIUS.md },
   coverPlaceholder: {
     width: '100%',

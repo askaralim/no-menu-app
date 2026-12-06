@@ -26,7 +26,7 @@ function loadMerchantUpdates(initial = null, fail = false) {
     module,
     exports: module.exports,
     require: (name) => {
-      if (name === '@react-native-async-storage/async-storage') return { default: storage }
+      if (name === '@react-native-async-storage/async-storage') return { __esModule: true, default: storage }
       throw new Error(`Unexpected import: ${name}`)
     },
   })

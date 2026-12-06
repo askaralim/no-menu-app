@@ -1141,6 +1141,13 @@ export default function DrinkEditSheet({
               value={local.profile.beer_style}
               onChange={(t) => patchProfile({ beer_style: t })}
             />
+            {!local.product_id ? (
+              <Field
+                label="产地（选填）"
+                value={local.profile.country}
+                onChange={(t) => patchProfile({ country: t })}
+              />
+            ) : null}
             <View style={styles.row2}>
               <View style={{ flex: 1 }}>
                 <View style={{ marginBottom: 12 }}>

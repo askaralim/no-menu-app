@@ -62,7 +62,16 @@ Worker 成功：`search_sync_published`，包含 export_id、source_as_of 和计
 
 Worker 失败：`search_sync_failed`，只记录稳定错误码，不记录凭据或完整源响应。
 
-API：`search_request`，只记录 requestId、路由、状态和耗时，不记录查询词。
+API 的 `search_request` 记录 requestId、路由、状态和耗时。成功完成的首屏文字搜索另记原始 `query`、`city_code`、`intent`、首屏返回条数 `result_count`、当时本城索引酒款数 `city_item_count` 和快照时间 `data_as_of`。可用埋点的 `search_id` 对应日志的 `requestId`。
+
+从北京时间 2026-12-06 23:19 起，可在生产 ECS 上用下面的命令回查单次搜索。将占位符替换为零结果完成事件的 `search_id`。
+
+```sh
+journalctl -u consumer-search.service --since '2026-12-06 15:19:00 UTC' -o cat --no-pager |
+  grep -F '"requestId":"<search_id>"'
+```
+
+排查时先看 `city_item_count`。为 0 表示当时该城市的搜索索引没有酒款；大于 0 时，要结合原词、城市和快照时间核对目标酒款的在售记录及名称或别名。`intent` 表示服务选择的匹配分支，不能单独证明用户想找哪种结果。
 
 ## 回退
 

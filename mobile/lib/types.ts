@@ -188,6 +188,8 @@ export interface TaplistBeerProfile {
   country: string | null
   /** Canonical brewery city from the linked product company, when available. */
   origin_city?: string | null
+  /** Present only for an active brewery link. Null means its origin is unknown. */
+  linked_brewery_origin?: string | null
   description: string | null
 }
 

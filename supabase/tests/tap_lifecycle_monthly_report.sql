@@ -3,9 +3,9 @@
 \set ON_ERROR_STOP on
 BEGIN;
 CREATE TABLE public.tenants (id uuid PRIMARY KEY, tap_lifecycle_started_at timestamptz);
-CREATE TABLE public.drinks (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, product_id uuid);
-CREATE TABLE public.drink_products (id uuid PRIMARY KEY, beer_style text);
-CREATE TABLE public.drink_beer_profiles (id uuid PRIMARY KEY, drink_id uuid, tenant_id uuid, beer_style text, updated_at timestamptz);
+CREATE TABLE public.drinks (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, product_id uuid, image_url text, brand_name text);
+CREATE TABLE public.drink_products (id uuid PRIMARY KEY, beer_style text, image_url text, brewery text, brand_name text);
+CREATE TABLE public.drink_beer_profiles (id uuid PRIMARY KEY, drink_id uuid, tenant_id uuid, beer_style text, updated_at timestamptz, brewery text);
 CREATE TABLE public.tap_lifecycle_events (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL, session_id uuid,
   drink_id uuid NOT NULL, drink_name_snapshot text NOT NULL, operation_seq smallint NOT NULL DEFAULT 1,
@@ -23,12 +23,13 @@ INSERT INTO nomenu_i18n.style_localization_v12 VALUES ('酸IPA','ipa.sour','loca
 -- The runner expands this reference to the repository's lifecycle view.
 \ir monthly_report_fixture_view
 \ir ../migrations/20261201092537_tap_lifecycle_monthly_report.sql
+\ir ../migrations/20261204032138_tap_monthly_review_drink_identity.sql
 
 DO $$
 DECLARE
   t uuid := '00000000-0000-0000-0000-000000000001';
   d uuid := gen_random_uuid();
-  product uuid := gen_random_uuid();
+  product uuid := 'b5170dfb-7255-46a1-9a95-0e3ce188fa61';
   boundary uuid := gen_random_uuid();
   crossover uuid := gen_random_uuid();
   instant uuid := gen_random_uuid();
@@ -41,6 +42,7 @@ DECLARE
   b jsonb;
   row_data jsonb;
   v text;
+  full_month uuid := gen_random_uuid();
 BEGIN
   ASSERT NOT has_function_privilege('anon','public.get_tap_lifecycle_monthly_report(uuid,text)','EXECUTE');
   ASSERT has_function_privilege('authenticated','public.get_tap_lifecycle_monthly_report(uuid,text)','EXECUTE');
@@ -68,7 +70,7 @@ BEGIN
   END;
 
   INSERT INTO public.tenants VALUES (t,'2025-09-01 00:00+08');
-  INSERT INTO public.drink_products VALUES (product,'酸IPA');
+  INSERT INTO public.drink_products (id,beer_style,brewery) VALUES (product,'酸IPA','三子酿造');
   INSERT INTO public.drinks VALUES (d,t,product);
   INSERT INTO public.tap_lifecycle_events
     (tenant_id,session_id,drink_id,drink_name_snapshot,action,occurred_at,from_tap,to_tap,end_reason,accuracy,operation_seq)
@@ -108,6 +110,8 @@ BEGIN
   ASSERT (a->'views'->'started') ? instant::text AND (a->'views'->'ended') ? instant::text;
   SELECT elem INTO row_data FROM jsonb_array_elements(a->'cycles') elem WHERE elem->>'session_id'=boundary::text;
   ASSERT row_data->>'start_tap' = '3' AND row_data->>'month_end_tap' = '7';
+  ASSERT row_data->>'drink_id' = d::text;
+  ASSERT row_data->>'brewery_name' = '三子酿造';
   ASSERT row_data->>'ended_at' IS NULL AND row_data->>'end_reason' IS NULL AND row_data->>'end_tap' IS NULL;
   ASSERT row_data->>'completed_duration_seconds' IS NULL AND (row_data->>'elapsed_at_month_end_seconds')::numeric = 259200;
   SELECT elem INTO row_data FROM jsonb_array_elements(a->'cycles') elem WHERE elem->>'session_id'=crossover::text;
@@ -133,6 +137,11 @@ BEGIN
   ASSERT (b->'summary'->>'median_duration_seconds')::numeric = 259200;
   ASSERT (b->'views'->'started') ? recovered::text AND (b->'views'->'ended') ? boundary::text;
 
+  UPDATE public.drink_products SET image_url='https://example.invalid/beer.png' WHERE id=product;
+  b := public.get_tap_lifecycle_monthly_report(t,'2025-11');
+  ASSERT b->'drink_images'->>d::text = 'https://example.invalid/beer.png';
+  ASSERT b->>'report_version' = v;
+
   INSERT INTO public.tap_lifecycle_events
     (tenant_id,session_id,drink_id,drink_name_snapshot,action,occurred_at,from_tap,to_tap)
   VALUES (t,partial,d,'D later','move','2025-12-03 00:00+08',9,12);
@@ -149,6 +158,28 @@ BEGIN
   UPDATE public.drink_products SET beer_style='未归类标签' WHERE id=product;
   ASSERT public.get_tap_lifecycle_monthly_report(t,'2025-11')->>'report_version'<>v;
   ASSERT public.get_tap_lifecycle_monthly_cycle_detail(t,'2025-11',boundary,'started',v)->>'code'='report_changed';
+
+  INSERT INTO public.tap_lifecycle_events
+    (tenant_id,session_id,drink_id,drink_name_snapshot,action,occurred_at,from_tap,to_tap)
+  VALUES (t,full_month,d,'Full month','assign','2025-08-15 00:00+08',NULL,5);
+  b := public.get_tap_lifecycle_monthly_report(t,'2025-09');
+  ASSERT (b->'views'->'month_end') ? full_month::text;
+  ASSERT NOT ((b->'views'->'started') ? full_month::text);
+
+  UPDATE public.drink_products SET beer_style='节日庆典拉格' WHERE id=product;
+  b := public.get_tap_lifecycle_monthly_report(t,'2025-11');
+  ASSERT b#>>'{style_groups,0,style_group_label}' = '拉格';
+  ASSERT (b#>>'{style_groups,0,completed_count}')::int = 2;
+  ASSERT (b#>>'{style_groups,0,median_duration_seconds}')::numeric = 17 * 86400;
+  UPDATE public.drink_products SET beer_style='冰激凌果泥西打' WHERE id=product;
+  ASSERT public.get_tap_lifecycle_monthly_report(t,'2025-11')#>>'{style_groups,0,style_group_label}' = '西打／苹果酒';
+  UPDATE public.drink_products SET beer_style='节日啤酒' WHERE id=product;
+  ASSERT public.get_tap_lifecycle_monthly_report(t,'2025-11')#>>'{style_groups,0,style_group_key}' = 'group:拉格';
+  INSERT INTO public.drink_products (id,beer_style) VALUES (future,'节日啤酒');
+  UPDATE public.drinks SET product_id=future WHERE id=d;
+  ASSERT public.get_tap_lifecycle_monthly_report(t,'2025-11')#>>'{style_groups,0,style_group_key}' = 'raw:节日啤酒';
+  UPDATE public.drink_products SET beer_style='德式黑啤' WHERE id=future;
+  ASSERT public.get_tap_lifecycle_monthly_report(t,'2025-11')#>>'{style_groups,0,style_group_key}' = 'raw:德式黑啤';
 END;
 $$;
 SET LOCAL ROLE authenticated;

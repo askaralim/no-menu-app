@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh merchant store visit counts every fifteen minutes
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=15min
+Unit=merchant-store-visits.service
+
+[Install]
+WantedBy=timers.target

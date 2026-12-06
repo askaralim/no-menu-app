@@ -5,6 +5,18 @@ import { MAX_IMAGE_BYTES, parseBearerToken, validateUploadRequest } from '../src
 const tenantId = '1cff208a-1234-4abc-8def-1234567890ab'
 const drinkId = '831db2a1-5678-4abc-8def-1234567890ab'
 
+test('accepts a square JPEG logo path only for its own tenant', () => {
+  const request = {
+    tenantId,
+    objectPath: `prod/tenants/${tenantId}/logos/upload-id.jpg`,
+    contentType: 'image/jpeg',
+    contentLength: 64000,
+  }
+  assert.equal(validateUploadRequest(request).kind, 'tenant')
+  assert.throws(() => validateUploadRequest({ ...request, tenantId: drinkId }), /路径无效/)
+  assert.throws(() => validateUploadRequest({ ...request, contentType: 'image/png' }), /格式不一致/)
+})
+
 test('accepts a canonical tenant drink image request', () => {
   assert.deepEqual(validateUploadRequest({
     tenantId,

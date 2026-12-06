@@ -1,0 +1,1853 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>No Menu 城市新 Tap 精选轮播 · 小红书海报工具（Editorial）</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0c0d0b;
+      --panel: #141613;
+      --panel-2: #1a1d18;
+      --line: #2d3129;
+      --text: #f3eee3;
+      --muted: #a4a69a;
+      --faint: #707468;
+      --accent: #d2b076;
+      --paper: #efe8da;
+      --ink: #141712;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, sans-serif;
+    }
+
+    button, input, textarea, select { font: inherit; }
+
+    .shell {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 440px minmax(0, 1fr);
+    }
+
+    .sidebar {
+      height: 100vh;
+      overflow: auto;
+      padding: 26px 24px 40px;
+      border-right: 1px solid var(--line);
+      background: #10120f;
+    }
+
+    .brand-kicker {
+      font-family: "SFMono-Regular", Menlo, monospace;
+      font-size: 11px;
+      letter-spacing: 2.2px;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .sidebar h1 {
+      margin: 0;
+      font-size: 26px;
+      line-height: 1.18;
+      font-weight: 600;
+    }
+
+    .intro {
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.65;
+    }
+
+    .group {
+      margin-top: 22px;
+      padding-top: 18px;
+      border-top: 1px solid var(--line);
+    }
+
+    .group-title {
+      margin: 0 0 10px;
+      color: var(--faint);
+      font-family: "SFMono-Regular", Menlo, monospace;
+      font-size: 11px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .field {
+      display: grid;
+      gap: 6px;
+      margin-top: 11px;
+    }
+
+    .field label {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .field input,
+    .field textarea,
+    .field select {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--text);
+      padding: 9px 11px;
+      outline: none;
+      border-radius: 4px;
+      transition: border-color 140ms ease;
+    }
+
+    .field input:focus,
+    .field textarea:focus,
+    .field select:focus { border-color: var(--accent); }
+
+    .field textarea {
+      min-height: 240px;
+      font: 11px/1.55 "SFMono-Regular", Menlo, monospace;
+      resize: vertical;
+    }
+
+    .check {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .check input { accent-color: var(--accent); width: 16px; height: 16px; }
+
+    .hint {
+      margin: 8px 0 0;
+      color: var(--faint);
+      font-size: 11.5px;
+      line-height: 1.55;
+    }
+
+    .theme-swatches {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .swatch-btn {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 9px 10px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--text);
+      border-radius: 4px;
+      cursor: pointer;
+      text-align: left;
+      font-size: 12px;
+    }
+
+    .swatch-btn:hover { border-color: #555c4e; }
+    .swatch-btn.active { border-color: var(--accent); background: var(--panel-2); }
+
+    .swatch-dots { display: flex; gap: 3px; flex-shrink: 0; }
+    .swatch-dots i {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      display: block;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .uploads { display: grid; gap: 8px; }
+
+    .drop {
+      display: grid;
+      grid-template-columns: 38px minmax(0, 1fr);
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      border-radius: 4px;
+      cursor: pointer;
+      transition: border-color 140ms ease, background 140ms ease;
+    }
+
+    .drop:hover, .drop.dragging { border-color: var(--accent); background: var(--panel-2); }
+    .drop.has-image { border-color: rgba(210, 176, 118, 0.62); }
+
+    .slot-number {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #5a4a2e;
+      color: var(--accent);
+      font-family: "SFMono-Regular", Menlo, monospace;
+      font-size: 12px;
+      border-radius: 3px;
+    }
+
+    .drop-copy { min-width: 0; color: var(--faint); font-size: 12px; line-height: 1.45; }
+    .drop-copy strong {
+      display: block;
+      overflow: hidden;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .action {
+      height: 40px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--text);
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .action:hover { border-color: #596150; background: var(--panel-2); }
+    .action.primary { background: var(--paper); color: var(--ink); border-color: var(--paper); font-weight: 700; }
+    .action.primary:hover { background: #fff9ec; }
+
+    .stage {
+      min-width: 0;
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: 1fr auto;
+      background:
+        radial-gradient(circle at 50% 25%, rgba(210, 176, 118, 0.05), transparent 58%),
+        linear-gradient(rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+        var(--bg);
+      background-size: 100% 100%, 28px 28px, 28px 28px, 100% 100%;
+    }
+
+    .preview-area { display: grid; place-items: center; padding: 28px 28px 18px; }
+
+    .frame {
+      width: min(520px, 100%);
+      aspect-ratio: 3 / 4;
+      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(255, 255, 255, 0.06);
+      background: #0b0c0a;
+    }
+
+    canvas { width: 100%; height: 100%; display: block; }
+
+    .strip {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 14px 24px 20px;
+      border-top: 1px solid var(--line);
+      background: #0f110e;
+    }
+
+    .page-pill {
+      padding: 7px 13px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--muted);
+      border-radius: 999px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .page-pill:hover { color: var(--text); border-color: #555c4e; }
+    .page-pill.active { background: var(--paper); color: var(--ink); border-color: var(--paper); font-weight: 600; }
+
+    .status-badge {
+      margin-left: auto;
+      font-family: "SFMono-Regular", Menlo, monospace;
+      font-size: 11px;
+      color: var(--faint);
+    }
+
+    body.export-mode { width: 1080px; height: 1440px; overflow: hidden; }
+    body.export-mode .shell { display: block; min-height: 0; }
+    body.export-mode .sidebar,
+    body.export-mode .strip { display: none; }
+    body.export-mode .stage { display: block; min-height: 0; padding: 0; background: none; }
+    body.export-mode .preview-area { display: block; padding: 0; }
+    body.export-mode .frame { width: 1080px; height: 1440px; box-shadow: none; }
+
+    @media (max-width: 920px) {
+      .shell { grid-template-columns: 1fr; }
+      .sidebar { height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+      .stage { min-height: 760px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <aside class="sidebar">
+      <div class="brand-kicker">NO MENU · EDITORIAL STUDIO</div>
+      <h1>城市新 Tap 轮播海报</h1>
+      <p class="intro">面向小红书的极简杂志风版本：一眼看懂的城市新酒封面、平等展示的新上速览页、按酒吧聚合的暖纸质酒单、极简品牌尾页。数据格式与旧版 <code>xiaohongshu-choice-carousel-tool.html</code> 完全兼容。</p>
+
+      <section class="group">
+        <h2 class="group-title">01 · THEME</h2>
+        <div class="theme-swatches" id="themeSwatches"></div>
+      </section>
+
+      <section class="group">
+        <h2 class="group-title">02 · COVER COPY</h2>
+        <div class="grid">
+          <div class="field" style="margin-top:0"><label for="cityInput">城市</label><input id="cityInput" value="上海"></div>
+          <div class="field" style="margin-top:0"><label for="cityEnInput">城市英文</label><input id="cityEnInput" value="SHANGHAI"></div>
+        </div>
+        <div class="field"><label for="titleInput">主标题</label><input id="titleInput" value="近期新上 Tap"></div>
+        <div class="field"><label for="datelineInput">日期标签（留空自动取数据最新日期）</label><input id="datelineInput" value="" placeholder="例如 09.12"></div>
+        <div class="grid">
+          <div class="field"><label for="tapCountInput">新 Tap 数量</label><input id="tapCountInput" value="61"></div>
+          <div class="field"><label for="barCountInput">酒吧数量</label><input id="barCountInput" value="19"></div>
+        </div>
+        <label class="check"><input id="closingInput" type="checkbox" checked>附带结尾「No Menu 简介与搜索」页</label>
+      </section>
+
+      <section class="group">
+        <h2 class="group-title">03 · COVER IMAGES</h2>
+        <p class="hint" style="margin:0 0 10px">默认使用「featured=true」前 5 款真实酒图用于封面与速览页；上传后逐张覆盖封面图。缺图时不会生成假图。</p>
+        <div class="uploads">
+          <label class="drop" data-drop="0"><input data-cover-image="0" type="file" accept="image/*" hidden><span class="slot-number">01</span><span class="drop-copy"><strong>右上主图（竖版）</strong>点击或拖入图片</span></label>
+          <label class="drop" data-drop="1"><input data-cover-image="1" type="file" accept="image/*" hidden><span class="slot-number">02</span><span class="drop-copy"><strong>中左横图（横版）</strong>点击或拖入图片</span></label>
+          <label class="drop" data-drop="2"><input data-cover-image="2" type="file" accept="image/*" hidden><span class="slot-number">03</span><span class="drop-copy"><strong>右下大图（竖版）</strong>点击或拖入图片</span></label>
+          <label class="drop" data-drop="3"><input data-cover-image="3" type="file" accept="image/*" hidden><span class="slot-number">04</span><span class="drop-copy"><strong>左下左图（方图）</strong>点击或拖入图片</span></label>
+          <label class="drop" data-drop="4"><input data-cover-image="4" type="file" accept="image/*" hidden><span class="slot-number">05</span><span class="drop-copy"><strong>左下右图（方图）</strong>点击或拖入图片</span></label>
+        </div>
+        <button id="clearCoverButton" class="action" type="button" style="width:100%;margin-top:10px">恢复默认酒图</button>
+      </section>
+
+      <section class="group">
+        <h2 class="group-title">04 · PRODUCTION DATA</h2>
+        <div class="field" style="margin-top:0"><label for="dataInput">酒款 JSON（可直接替换）</label><textarea id="dataInput"></textarea></div>
+        <button id="applyButton" class="action" type="button" style="width:100%;margin-top:10px">应用数据</button>
+        <p class="hint">字段：name / brewery / style / abv / bar / image / serving / group / featured。featured=true 的前 5 款进入「新上速览」页；酒单按 bar 聚合并自动分页；serving 只填生产环境公开的杯型与价格。</p>
+      </section>
+
+      <section class="group">
+        <h2 class="group-title">05 · PREVIEW &amp; EXPORT</h2>
+        <div class="grid">
+          <div class="field" style="margin-top:0"><label for="pageInput">当前页</label><select id="pageInput"></select></div>
+          <div class="field" style="margin-top:0"><label for="filenameInput">文件名前缀</label><input id="filenameInput" value="no-menu-xhs-choice-editorial"></div>
+        </div>
+        <div class="actions">
+          <button id="downloadButton" class="action primary" type="button">下载当前页 PNG</button>
+          <button id="downloadAllButton" class="action" type="button">下载全部页</button>
+        </div>
+      </section>
+    </aside>
+
+    <section class="stage">
+      <div class="preview-area">
+        <div class="frame"><canvas id="canvas" width="1080" height="1440"></canvas></div>
+      </div>
+      <div class="strip" id="strip"></div>
+    </section>
+  </main>
+
+  <script>
+    if (new URLSearchParams(location.search).get('export') === '1') document.body.classList.add('export-mode');
+
+    const W = 1080, H = 1440;
+
+    const THEMES = {
+      noir: {
+        name: '深夜黑金',
+        swatches: ['#0e0e0d', '#d2b076', '#f2ece1'],
+        darkBg: '#0d0d0c', darkCard: '#171613', darkCardBorder: 'rgba(210, 176, 118, 0.24)',
+        darkAccent: '#d2b076', darkText: '#f5f1e8', darkMuted: '#a69f92',
+        paperBg: '#f0eae0', paperInk: '#181715', paperBrand: '#26231e', paperAccent: '#9e5332',
+        paperMuted: '#6f6a60', paperRule: 'rgba(38, 35, 30, 0.15)', paperFrame: 'rgba(38, 35, 30, 0.22)'
+      },
+      moss: {
+        name: '苔藓森绿',
+        swatches: ['#121d17', '#a8bf7e', '#f2ece0'],
+        darkBg: '#101914', darkCard: '#17241d', darkCardBorder: 'rgba(218, 229, 198, 0.18)',
+        darkAccent: '#b8cf8e', darkText: '#f4f0e6', darkMuted: '#9db0a2',
+        paperBg: '#f1ebe0', paperInk: '#171c18', paperBrand: '#1d4033', paperAccent: '#b44d34',
+        paperMuted: '#697068', paperRule: 'rgba(29, 64, 51, 0.16)', paperFrame: 'rgba(29, 64, 51, 0.24)'
+      },
+      teal: {
+        name: '港城青灰',
+        swatches: ['#183439', '#d8a679', '#efe9dc'],
+        darkBg: '#162f34', darkCard: '#1e3c42', darkCardBorder: 'rgba(232, 223, 207, 0.18)',
+        darkAccent: '#e2b587', darkText: '#f4efe5', darkMuted: '#a2b7ba',
+        paperBg: '#efe9dc', paperInk: '#171b1c', paperBrand: '#224a50', paperAccent: '#b84c35',
+        paperMuted: '#657072', paperRule: 'rgba(34, 74, 80, 0.16)', paperFrame: 'rgba(34, 74, 80, 0.24)'
+      },
+      terracotta: {
+        name: '焦糖暖陶',
+        swatches: ['#201614', '#d98a5f', '#f4ede2'],
+        darkBg: '#1e1513', darkCard: '#2a1e1b', darkCardBorder: 'rgba(240, 214, 193, 0.18)',
+        darkAccent: '#e29d73', darkText: '#f7f1e8', darkMuted: '#b8a499',
+        paperBg: '#f3ece2', paperInk: '#1e1715', paperBrand: '#4a2920', paperAccent: '#b7482f',
+        paperMuted: '#756660', paperRule: 'rgba(74, 41, 32, 0.15)', paperFrame: 'rgba(74, 41, 32, 0.22)'
+      }
+    };
+
+    const initialItems = [
+      {
+        "name": "戏海",
+        "brewery": "蔓延酿造",
+        "style": "帝国浑浊IPA",
+        "abv": "7.9%",
+        "bar": "Liquid's Tag",
+        "image": "https://img.nomenuapp.com/prod/tenants/494bcf1f-8346-480f-a396-204b104c9313/drinks/de9c964a-890a-4b58-b623-a87d44247078/85e3086f-774f-4cb2-8722-cc506dfaac01.jpg",
+        "group": "IPA",
+        "updated_at": "2026-09-12T07:38:37.196538+00:00",
+        "featured": true
+      },
+      {
+        "name": "杨枝甘露冰淇淋",
+        "brewery": "波比家酿",
+        "style": "果泥酸艾尔",
+        "abv": "2.8%",
+        "bar": "GEER 嗝 · 浦东",
+        "image": "https://img.nomenuapp.com/prod/tenants/7cce9b27-acd5-4bdc-a302-153c8245a1c1/drinks/21088fbf-93da-47fd-8bbc-56f9b200b4dd/1fa1d7de-a501-47e1-a033-6d5fc0d181ff.jpg",
+        "serving": "M ¥59 / L ¥75",
+        "group": "酸啤 / 西打",
+        "updated_at": "2026-09-12T07:24:53.388576+00:00",
+        "featured": true
+      },
+      {
+        "name": "冰尖柱：茉莉香米",
+        "brewery": "FEVER",
+        "style": "大米拉格",
+        "abv": "3.9%",
+        "bar": "GEER 嗝 · 浦东",
+        "image": "https://img.nomenuapp.com/prod/products/c058dddf-45e6-420b-9c59-7ed3f7053db6/69329eac-753d-4e7f-859e-99095e10ea98.jpg",
+        "serving": "L ¥59",
+        "group": "拉格",
+        "updated_at": "2026-09-12T07:24:12.886991+00:00"
+      },
+      {
+        "name": "发现即饮",
+        "brewery": "邪恶双子",
+        "style": "赛松",
+        "abv": "6%",
+        "bar": "GEER 嗝 · 浦东",
+        "image": "https://img.nomenuapp.com/prod/tenants/7cce9b27-acd5-4bdc-a302-153c8245a1c1/drinks/9db77520-45d6-46ae-8fac-62cb59d90ef1/38ad2703-dde9-4c1d-8139-44d9e2c06a49.jpg",
+        "serving": "M ¥75",
+        "group": "其他风格",
+        "updated_at": "2026-09-12T07:23:31.445147+00:00"
+      },
+      {
+        "name": "喝大了",
+        "brewery": "三子酿造",
+        "style": "甜点酸艾尔",
+        "abv": "6%",
+        "bar": "Start",
+        "image": "https://img.nomenuapp.com/prod/tenants/a7c25410-3fcd-46b6-a11e-7fe1c0ed5d53/drinks/02fb7462-b621-4822-b1f6-25fc1ff26c66/a192c209-206f-4980-826d-6f37a8f9677b.jpg",
+        "group": "酸啤 / 西打",
+        "updated_at": "2026-09-12T06:41:16.628263+00:00",
+        "featured": true
+      },
+      {
+        "name": "MC二次方",
+        "brewery": "稳态酒厂",
+        "style": "浑浊 IPA",
+        "abv": "8%",
+        "bar": "Start",
+        "image": "https://img.nomenuapp.com/prod/tenants/26597d55-8a12-4185-b3ef-cb9a3ac1773a/drinks/df3e3480-f165-460a-a76c-8b9b517bc3db/a65f7dde-b169-4014-8252-39b1e3b264d3.jpg",
+        "group": "IPA",
+        "updated_at": "2026-09-12T06:40:59.977288+00:00"
+      },
+      {
+        "name": "深时",
+        "brewery": "未索之境",
+        "style": "皮尔森",
+        "abv": "4.8%",
+        "bar": "Start",
+        "image": "https://img.nomenuapp.com/prod/tenants/a7c25410-3fcd-46b6-a11e-7fe1c0ed5d53/drinks/5c5dd3d0-eec1-4752-a72c-81102d694942/240222f7-2f88-4b68-948b-32e86a2a2de6.jpg",
+        "group": "拉格",
+        "updated_at": "2026-09-12T06:35:05.629929+00:00"
+      },
+      {
+        "name": "马普斯勋爵",
+        "brewery": "索恩桥",
+        "style": "英式苦啤",
+        "abv": "4%",
+        "bar": "Farside 月之暗面",
+        "image": "https://img.nomenuapp.com/prod/tenants/c3af90db-9734-4750-927c-38f6b37fb3e0/drinks/4704f8e0-4fc4-4880-8f25-c805f3994af4/20e85101-0360-4dd6-9d2a-cfd70135538b.jpg",
+        "group": "其他风格",
+        "updated_at": "2026-09-12T06:19:55.834559+00:00",
+        "featured": true
+      },
+      {
+        "name": "甜蜜宝贝詹姆斯",
+        "brewery": "迷眼动物",
+        "style": "新英格兰帝国IPA",
+        "abv": "8.5%",
+        "bar": "Farside 月之暗面",
+        "image": "https://img.nomenuapp.com/prod/tenants/c3af90db-9734-4750-927c-38f6b37fb3e0/drinks/6e964192-1c4b-4505-be5f-92efd27a0999/92d38444-5ad0-4c32-858d-0becc556a936.jpg",
+        "group": "IPA",
+        "updated_at": "2026-09-12T06:19:30.582253+00:00"
+      },
+      {
+        "name": "晓夫",
+        "brewery": "退界",
+        "style": "墨西哥拉格",
+        "abv": "4.3%",
+        "bar": "Farside 月之暗面",
+        "image": "https://agtujigvxxdppngirqtu.supabase.co/storage/v1/object/public/taplist-media/c3af90db-9734-4750-927c-38f6b37fb3e0/drinks/88d10062-8afb-4c24-a230-4a913d041493/no-menu-beer-artwork_-_2026-06-07T201741.747.jpg",
+        "group": "拉格",
+        "updated_at": "2026-09-12T06:18:50.197434+00:00"
+      },
+      {
+        "name": "伍德拉格",
+        "brewery": "伍德弗尔铎",
+        "style": "拉格",
+        "abv": "3.4%",
+        "bar": "Liquid's Tag",
+        "image": "https://img.nomenuapp.com/prod/tenants/494bcf1f-8346-480f-a396-204b104c9313/drinks/fecb2c31-be15-437b-9469-58cd011a8d32/4b4b3345-35a9-4b57-902e-9d94de2e963c.png",
+        "group": "拉格",
+        "updated_at": "2026-09-12T06:10:38.574076+00:00"
+      },
+      {
+        "name": "巴伐利亚皮尔森",
+        "brewery": "艾英格",
+        "style": "巴伐利亚皮尔森",
+        "abv": "5.3%",
+        "bar": "与众",
+        "image": "https://img.nomenuapp.com/prod/products/a9cb5f61-9e35-4e91-9576-76c04edf61eb/1de05031-a12a-4a3c-b26a-6f80d0f3da81.png",
+        "group": "拉格",
+        "updated_at": "2026-09-12T06:06:09.982839+00:00",
+        "featured": true
+      },
+      {
+        "name": "斜坡",
+        "brewery": "黑烟囱",
+        "style": "法式皮尔森",
+        "abv": "4.6%",
+        "bar": "Empty Cup 空杯",
+        "image": "https://img.nomenuapp.com/prod/products/5f3220b0-9f61-46d6-a2c6-d127883c173f/acddb1c1-8658-455d-9118-90c859953832.jpg",
+        "group": "拉格",
+        "updated_at": "2026-09-11T18:04:37.575915+00:00"
+      },
+      {
+        "name": "黑戈尔日落",
+        "brewery": "彼岸酿造",
+        "style": "德式琥珀艾尔",
+        "abv": "5.2%",
+        "bar": "2062",
+        "image": "https://img.nomenuapp.com/prod/tenants/4d1da7d9-8b21-4706-b535-355b9ff79388/drinks/1958b125-9bac-41ec-93b5-5f1305c52d46/mtx04i8q-nx7rlf95y2.jpg",
+        "serving": "小杯 ¥48",
+        "group": "其他风格",
+        "updated_at": "2026-09-11T13:38:11.720772+00:00"
+      },
+      {
+        "name": "猕猴桃和杨桃桃",
+        "brewery": "鼻行兽",
+        "style": "水果柏林酸小麦",
+        "abv": "5.7%",
+        "bar": "COME OUT",
+        "image": "https://img.nomenuapp.com/prod/tenants/13b6f277-ab0d-4c19-ba8a-d97a5af9f51d/drinks/7b2f7d8a-771d-4477-b573-24f20e064007/482f0f2e-cd1f-4163-a81b-7182b0212a24.jpg",
+        "group": "酸啤 / 西打",
+        "updated_at": "2026-09-11T10:35:16.36831+00:00"
+      },
+      {
+        "name": "杀死电影的凶手",
+        "brewery": "鼻行兽",
+        "style": "纽伦堡红啤",
+        "abv": "6%",
+        "bar": "COME OUT",
+        "image": "https://img.nomenuapp.com/prod/products/12d0aeed-89a5-4fbf-9586-573a3f97b8ab/e25596c2-d3a8-4bc2-a12f-fc9fbcd42b30.jpg",
+        "group": "其他风格",
+        "updated_at": "2026-09-11T10:29:52.230794+00:00"
+      },
+      {
+        "name": "北极星",
+        "brewery": "TAPSTAR",
+        "style": "浑浊IPA",
+        "abv": "6%",
+        "bar": "COME OUT",
+        "image": "https://agtujigvxxdppngirqtu.supabase.co/storage/v1/object/public/taplist-media/13b6f277-ab0d-4c19-ba8a-d97a5af9f51d/drinks/f1186064-453e-4ad2-b075-809c94513ee0/no-menu-beer-artwork__21_.jpg",
+        "group": "IPA",
+        "updated_at": "2026-09-11T10:28:23.816183+00:00"
+      },
+      {
+        "name": "对称的晨雾：Mosaic",
+        "brewery": "FEVER",
+        "style": "冷IPA",
+        "abv": "6.2%",
+        "bar": "COME OUT",
+        "image": "https://img.nomenuapp.com/prod/products/4ee91dc5-0a57-4eff-8d7d-c8899c31c45d/525a3a28-3fda-4f6e-b119-1d9b895cf20d.jpg",
+        "group": "IPA",
+        "updated_at": "2026-09-11T10:25:03.593174+00:00"
+      },
+      {
+        "name": "夏日英雄2.0",
+        "brewery": "图乐",
+        "style": "西海岸IPA",
+        "abv": "6%",
+        "bar": "造浪 BEER WAVE",
+        "image": "https://img.nomenuapp.com/prod/tenants/27c1beca-c912-4f4a-bee5-3ccf0e5d981f/drinks/7d41ad1a-ecc5-4682-a837-61272b8e5a00/99d4955d-48b7-4ed6-a312-da9ffd8da6ff.jpg",
+        "group": "IPA",
+        "updated_at": "2026-09-11T10:03:54.627533+00:00"
+      },
+      {
+        "name": "桃太郎的北海道",
+        "brewery": "远山啤酒",
+        "style": "清酒酒粕果泥酸艾尔",
+        "abv": "5.8%",
+        "bar": "造浪 BEER WAVE",
+        "image": "https://img.nomenuapp.com/prod/products/c148ce97-f370-4293-84c9-2f1b6eeb6597/cd2572ad-22cf-463f-b23a-881190877366.jpg",
+        "group": "酸啤 / 西打",
+        "updated_at": "2026-09-11T10:02:55.627868+00:00"
+      },
+      {
+        "name": "白雨跳珠",
+        "brewery": "赤屿谷盗",
+        "style": "西海岸IPA",
+        "abv": "6%",
+        "bar": "Catfish",
+        "image": "https://img.nomenuapp.com/prod/products/6eb3b87d-58a6-4729-809e-1795e2f1002a/f1eea5b6-a651-4137-8b17-2f78be886317.jpg",
+        "group": "IPA",
+        "updated_at": "2026-09-11T08:56:33.038737+00:00"
+      },
+      {
+        "name": "山之涧",
+        "brewery": "山雀",
+        "style": "意大利皮尔森",
+        "abv": "4.5%",
+        "bar": "亭子间 Beer Garret",
+        "image": "https://img.nomenuapp.com/prod/tenants/26597d55-8a12-4185-b3ef-cb9a3ac1773a/drinks/07bb0127-cadf-4696-9643-f2e87e3bb1c1/643b9a26-849f-4c45-a48c-15f44f07d173.jpg",
+        "serving": "中杯 ¥35 / 大杯 ¥45",
+        "group": "拉格",
+        "updated_at": "2026-09-11T08:28:48.595587+00:00"
+      },
+      {
+        "name": "朝暮",
+        "brewery": "僧侣",
+        "style": "三倍新英格兰IPA",
+        "abv": "10.1%",
+        "bar": "問·ASK",
+        "image": "https://img.nomenuapp.com/prod/tenants/a4f4002f-fccd-41dd-bbc5-153d30fc5385/drinks/9f3eb0ca-b2aa-457e-bad8-98b9878c0ca0/58b5f439-d47b-40e2-a6b5-93b3abd2c79c.jpg",
+        "group": "IPA",
+        "updated_at": "2026-09-11T08:10:40.348362+00:00"
+      },
+      {
+        "name": "单倍工靴",
+        "brewery": "旺达",
+        "style": "西海岸IPA",
+        "abv": "6.6%",
+        "bar": "問·ASK",
+        "image": "https://img.nomenuapp.com/prod/tenants/a4f4002f-fccd-41dd-bbc5-153d30fc5385/drinks/2c379f24-1f51-4a37-9728-ecf92e5c43b5/c737d2d9-4c43-419b-97e8-a99dd780b4a5.jpg",
+        "group": "IPA",
+        "updated_at": "2026-09-11T08:10:24.667409+00:00"
+      },
+      {
+        "name": "望春风",
+        "brewery": "野鹅微醺",
+        "style": "双倍干投浑浊IPA",
+        "abv": "6.3%",
+        "bar": "問·ASK",
+        "image": "https://img.nomenuapp.com/prod/tenants/a4f4002f-fccd-41dd-bbc5-153d30fc5385/drinks/f4e5ae60-315e-46d8-8eb9-f2f8f6e808b5/03f01c53-41f0-49f6-84b0-4be3fe83270e.jpg",
+        "group": "IPA",
+        "updated_at": "2026-09-11T08:10:00.309381+00:00"
+      },
+      {
+        "name": "北地显影",
+        "brewery": "蔓延酿造",
+        "style": "英式艾尔",
+        "abv": "4.9%",
+        "bar": "問·ASK",
+        "image": "https://img.nomenuapp.com/prod/tenants/a4f4002f-fccd-41dd-bbc5-153d30fc5385/drinks/e1aaf641-69c9-44e4-a57d-ab4672bb7b36/b8edd2a1-b4a1-4886-b872-f84486b20ed6.jpg",
+        "group": "其他风格",
+        "updated_at": "2026-09-11T08:09:04.449622+00:00"
+      },
+      {
+        "name": "锋芒",
+        "brewery": "花雅酿造",
+        "style": "三倍干投双倍浑浊IPA",
+        "abv": "8.5%",
+        "bar": "Catfish",
+        "image": "https://agtujigvxxdppngirqtu.supabase.co/storage/v1/object/public/taplist-media/831db2a1-ee47-4d88-9c0b-3e19a5668d6d/drinks/dee6d76a-f679-47b4-b81c-0a1ba8a9c3da/303458.jpg",
+        "group": "IPA",
+        "updated_at": "2026-09-11T08:08:21.34533+00:00"
+      },
+      {
+        "name": "翠影",
+        "brewery": "薛定谔的酒",
+        "style": "皮尔森",
+        "abv": "5.8%",
+        "bar": "問·ASK",
+        "image": "https://img.nomenuapp.com/prod/products/53103103-902e-49a0-91d0-424b2f71e737/59ff8f18-df77-4036-80dc-1d53e472c61e.jpg",
+        "group": "拉格",
+        "updated_at": "2026-09-11T08:07:06.620546+00:00"
+      },
+      {
+        "name": "顽儿主儿3.0（热浪版）",
+        "brewery": "月升酿造",
+        "style": "HDMF黄皮酸艾尔",
+        "abv": "4%",
+        "bar": "Catfish",
+        "image": "https://agtujigvxxdppngirqtu.supabase.co/storage/v1/object/public/taplist-media/831db2a1-ee47-4d88-9c0b-3e19a5668d6d/drinks/e3a5edde-20ae-418e-993d-c7ef0a25526d/IMG_2163.jpg",
+        "group": "酸啤 / 西打",
+        "updated_at": "2026-09-11T08:06:38.145967+00:00"
+      },
+      {
+        "name": "圣帕特里克节",
+        "brewery": "迷眼动物",
+        "style": "皮尔森",
+        "abv": "5%",
+        "bar": "GEER 嗝 · 武夷路",
+        "image": "https://img.nomenuapp.com/prod/tenants/283206e3-22d9-4a54-b8a5-70694b1ec062/drinks/300ece12-1f6e-4f96-9471-3a17f4ba9bd4/bb95ac5c-e7d4-4c10-975a-901f12809569.jpg",
+        "serving": "L ¥69 / XL ¥129",
+        "group": "拉格",
+        "updated_at": "2026-09-11T07:50:10.615324+00:00"
+      },
+      {
+        "name": "双倍干投地层",
+        "brewery": "黑烟囱",
+        "style": "双倍干投新英格兰IPA",
+        "abv": "6.5%",
+        "bar": "GEER 嗝 · 武夷路",
+        "image": "https://img.nomenuapp.com/prod/tenants/283206e3-22d9-4a54-b8a5-70694b1ec062/drinks/1034ac25-7cda-489e-bc17-a406f9c339bc/e955747f-fb84-4648-8278-03d3f4108c84.jpg",
+        "serving": "M ¥65 / L ¥85",
+        "group": "IPA",
+        "updated_at": "2026-09-11T07:49:20.738448+00:00"
+      },
+      {
+        "name": "鱼雷甜瓜",
+        "brewery": "猫厂",
+        "style": "水果柏林酸小麦",
+        "abv": "4%",
+        "bar": "GEER 嗝 · 武夷路",
+        "image": "https://img.nomenuapp.com/prod/tenants/283206e3-22d9-4a54-b8a5-70694b1ec062/drinks/b9525b82-6eff-486d-93fd-6a9e844cc038/2ef5f4bf-c422-4aad-9a41-32ad3bfcb5a0.jpg",
+        "serving": "M ¥69 / L ¥89",
+        "group": "酸啤 / 西打",
+        "updated_at": "2026-09-11T07:47:57.083138+00:00"
+      },
+      {
+        "name": "双倍更多九头蛇",
+        "brewery": "邪恶双子",
+        "style": "水果酸艾尔",
+        "abv": "7%",
+        "bar": "GEER 嗝 · 武夷路",
+        "image": "https://img.nomenuapp.com/prod/tenants/283206e3-22d9-4a54-b8a5-70694b1ec062/drinks/4391ee9c-8d68-48c2-851a-3d9add7a403b/57c48040-de9e-4927-8604-99ee6009b33b.png",
+        "serving": "S ¥79 / M ¥109",
+        "group": "酸啤 / 西打",
+        "updated_at": "2026-09-11T07:47:27.423444+00:00"
+      },
+      {
+        "name": "赫墨拉",
+        "brewery": "凡人",
+        "style": "双倍浑浊",
+        "abv": "8%",
+        "bar": "Empty Cup 空杯",
+        "image": "https://img.nomenuapp.com/prod/tenants/de4207d0-d3c8-455a-8450-0d5b3e846ff0/drinks/6ddad0dd-fd0c-446e-8faf-e4eca9b8068d/mtwjud3n-oq5y9fkrt4.jpg",
+        "group": "其他风格",
+        "updated_at": "2026-09-11T06:02:49.892985+00:00"
+      },
+      {
+        "name": "招财猫",
+        "brewery": "分野酿造",
+        "style": "XPA",
+        "abv": "4.9%",
+        "bar": "Fine Bar",
+        "image": "https://img.nomenuapp.com/prod/products/d19ad397-2068-4a56-9f99-aedda135e474/d24af252-b38e-41ef-97ef-a0873e9a24c1.jpg",
+        "group": "其他风格",
+        "updated_at": "2026-09-11T05:23:01.541349+00:00"
+      },
+      {
+        "name": "毛茸茸果昔",
+        "brewery": "黑猫酿造",
+        "style": "桃子芒果草莓冰沙果泥",
+        "abv": "4%",
+        "bar": "Fine Bar",
+        "image": "https://img.nomenuapp.com/prod/tenants/82bf1237-e90c-4379-a2bc-a6dad2726b93/drinks/1a7b043f-0fe2-4967-a458-bac11bfb61d0/1c13f290-fbf8-43cc-84b8-81083d6cca43.png",
+        "group": "其他风格",
+        "updated_at": "2026-09-11T05:22:43.609122+00:00"
+      },
+      {
+        "name": "酒瓶游戏",
+        "brewery": "玄水屋",
+        "style": "酒花干西打",
+        "abv": "4.4%",
+        "bar": "Fine Bar",
+        "image": "https://img.nomenuapp.com/prod/tenants/82bf1237-e90c-4379-a2bc-a6dad2726b93/drinks/95c94ec4-5976-4d6d-95b2-ada4e6445950/42992142-628a-43fe-8ca2-467166402487.jpg",
+        "group": "酸啤 / 西打",
+        "updated_at": "2026-09-11T05:22:31.71384+00:00"
+      },
+      {
+        "name": "解放者卡修斯",
+        "brewery": "布鲁斯奇酿酒厂",
+        "style": "IPA",
+        "abv": "7.5%",
+        "bar": "Fine Bar",
+        "image": "https://img.nomenuapp.com/prod/tenants/82bf1237-e90c-4379-a2bc-a6dad2726b93/drinks/38cf344b-3f78-4ece-99a3-0dbffa2f7e54/b4a111e2-99f8-4dda-a4cf-ed528555a23f.png",
+        "group": "IPA",
+        "updated_at": "2026-09-11T05:19:52.143351+00:00"
+      },
+      {
+        "name": "龙脊",
+        "brewery": "香港啤酒公司",
+        "style": "美式淡色艾尔",
+        "abv": "5.3%",
+        "bar": "Fine Bar",
+        "image": "https://img.nomenuapp.com/prod/tenants/82bf1237-e90c-4379-a2bc-a6dad2726b93/drinks/98c84785-a0a5-4c59-81ee-12fc556d3f52/22f735f9-4125-4566-86d6-674c0048ed84.jpg",
+        "group": "其他风格",
+        "updated_at": "2026-09-11T05:19:08.033071+00:00"
+      },
+      {
+        "name": "一打IPA",
+        "brewery": "扎戈沃尔",
+        "style": "西海岸IPA",
+        "abv": "6.5%",
+        "bar": "Fine Bar",
+        "image": "https://img.nomenuapp.com/prod/tenants/82bf1237-e90c-4379-a2bc-a6dad2726b93/drinks/0dc3bae6-d49f-4d5f-a4fb-81de282309b9/cb424a7e-151d-4795-928c-58efbae039c3.jpg",
+        "group": "IPA",
+        "updated_at": "2026-09-11T05:17:44.003775+00:00"
+      },
+      {
+        "name": "羽木",
+        "brewery": "疯熊工业",
+        "style": "DDH浑浊IPA",
+        "abv": "7.7%",
+        "bar": "Fine Bar",
+        "image": "https://img.nomenuapp.com/prod/tenants/82bf1237-e90c-4379-a2bc-a6dad2726b93/drinks/5d3e1e12-7521-4166-b6d8-160bccb0f28c/496f1269-bb38-475d-8c45-7a6d3ff6d8f7.png",
+        "group": "IPA",
+        "updated_at": "2026-09-11T05:17:18.933989+00:00"
+      },
+      {
+        "name": "超干皮尔森",
+        "brewery": "拾捌精酿",
+        "style": "皮尔森",
+        "abv": "4.5%",
+        "bar": "Fine Bar",
+        "image": "https://img.nomenuapp.com/prod/tenants/82bf1237-e90c-4379-a2bc-a6dad2726b93/drinks/31f5d2f1-58e3-4c7b-a392-9e21f7cf5a5a/cad7a436-ff76-426c-8a05-344ec932b9bf.jpg",
+        "group": "拉格",
+        "updated_at": "2026-09-11T05:16:54.550276+00:00"
+      },
+      {
+        "name": "惠比寿金",
+        "brewery": "三宝乐",
+        "style": "拉格",
+        "abv": "5%",
+        "bar": "Fine Bar",
+        "image": "https://img.nomenuapp.com/prod/products/7213dcad-4a1b-42c2-9d03-f9f7700ddb0d/faa428cb-9520-46ae-828d-24f547efe588.jpg",
+        "group": "拉格",
+        "updated_at": "2026-09-11T05:14:02.973409+00:00"
+      },
+      {
+        "name": "万志蓝 芳香",
+        "brewery": "三得利",
+        "style": "金色艾尔",
+        "abv": "6%",
+        "bar": "Fine Bar",
+        "image": "https://img.nomenuapp.com/prod/tenants/82bf1237-e90c-4379-a2bc-a6dad2726b93/drinks/f1e38478-eac1-4ef3-bfd2-33b3db5aafd0/5345e6c8-f7ff-4082-aac1-6cf6e1a45b02.jpg",
+        "group": "其他风格",
+        "updated_at": "2026-09-11T05:12:02.408132+00:00"
+      },
+      {
+        "name": "三重生",
+        "brewery": "三得利",
+        "style": "拉格",
+        "abv": "5%",
+        "bar": "Fine Bar",
+        "image": "https://img.nomenuapp.com/prod/products/4dd1fbdb-82e1-4022-bff6-c372ffe04ace/d2343dae-51b0-4a39-a8d9-8c6a542340bf.jpg",
+        "group": "拉格",
+        "updated_at": "2026-09-11T05:11:31.482548+00:00"
+      },
+      {
+        "name": "特修斯之船",
+        "brewery": "Origin4",
+        "style": "氮气改造版黑拉格",
+        "abv": "5.7%",
+        "bar": "Origin4",
+        "image": "https://img.nomenuapp.com/prod/tenants/1cff208a-4424-4867-966d-a7839ac59f6f/drinks/209bf021-80e7-49f9-81c7-1c52854551f9/0ca4f014-6064-4f41-b8d5-fc62d757a685.jpg",
+        "group": "拉格",
+        "updated_at": "2026-09-11T04:56:49.587157+00:00"
+      },
+      {
+        "name": "科隆",
+        "brewery": "嘉馥酒厂",
+        "style": "科隆",
+        "abv": "4.8%",
+        "bar": "Much Beer",
+        "image": "https://img.nomenuapp.com/prod/products/cfafdfcc-6a7a-4bfe-8944-fd1c6a97645c/c40dfe99-e5b2-4378-8b2b-0f21696797fe.png",
+        "serving": "L ¥38",
+        "group": "其他风格",
+        "updated_at": "2026-09-10T09:59:16.505709+00:00"
+      },
+      {
+        "name": "潮渡",
+        "brewery": "虽吾酿造",
+        "style": "意式皮尔森",
+        "abv": "5.2%",
+        "bar": "Much Beer",
+        "image": "https://img.nomenuapp.com/prod/products/e2a6e27e-bb4d-4107-8b1a-51d5ea186ecb/953868dc-830b-4c4c-a8bf-c18bf6375949.jpg",
+        "serving": "L ¥42",
+        "group": "拉格",
+        "updated_at": "2026-09-10T09:56:27.839767+00:00"
+      },
+      {
+        "name": "创/世纪",
+        "brewery": "FEVER",
+        "style": "单一世纪酒花西海岸IPA",
+        "abv": "6.4%",
+        "bar": "Much Beer",
+        "image": "https://img.nomenuapp.com/prod/products/cf3a6dec-10f1-4037-88ac-b444a12b569b/96f852b1-fa43-4c81-a171-a6e475a7397c.jpg",
+        "serving": "L ¥52 / M ¥45",
+        "group": "IPA",
+        "updated_at": "2026-09-10T09:55:39.358499+00:00"
+      },
+      {
+        "name": "巴伐利亚皮尔森",
+        "brewery": "艾英格",
+        "style": "巴伐利亚皮尔森",
+        "abv": "5.3%",
+        "bar": "Much Beer",
+        "image": "https://img.nomenuapp.com/prod/products/a9cb5f61-9e35-4e91-9576-76c04edf61eb/1de05031-a12a-4a3c-b26a-6f80d0f3da81.png",
+        "serving": "L ¥48",
+        "group": "拉格",
+        "updated_at": "2026-09-10T09:53:55.101153+00:00"
+      },
+      {
+        "name": "易北河畔",
+        "brewery": "彼岸酿造",
+        "style": "粉红柠檬拉德乐",
+        "abv": "3.5%",
+        "bar": "Much Beer",
+        "image": "https://agtujigvxxdppngirqtu.supabase.co/storage/v1/object/public/taplist-media/3d6cb427-a8c3-4583-a7c4-5a3ad9f5f787/drinks/54d1bdb6-3538-4bfe-b7bf-8c7d482a51ef/5568.jpg",
+        "serving": "L ¥42",
+        "group": "其他风格",
+        "updated_at": "2026-09-10T09:51:52.439979+00:00"
+      },
+      {
+        "name": "纳尔逊复仇",
+        "brewery": "伍德弗尔铎",
+        "style": "特级苦啤",
+        "abv": "4.5%",
+        "bar": "Much Beer",
+        "image": "https://img.nomenuapp.com/prod/products/b5152e5d-80a1-4582-881c-e244a74f214c/1af55a67-92a2-40ca-a801-a750fd606cb4.png",
+        "serving": "L ¥68 / M ¥58",
+        "group": "其他风格",
+        "updated_at": "2026-09-10T09:45:29.026098+00:00"
+      },
+      {
+        "name": "白雨跳珠",
+        "brewery": "赤屿谷盗",
+        "style": "西海岸IPA",
+        "abv": "6%",
+        "bar": "Much Beer",
+        "image": "https://img.nomenuapp.com/prod/products/6eb3b87d-58a6-4729-809e-1795e2f1002a/f1eea5b6-a651-4137-8b17-2f78be886317.jpg",
+        "serving": "L ¥52 / M ¥45",
+        "group": "IPA",
+        "updated_at": "2026-09-10T09:42:46.386524+00:00"
+      },
+      {
+        "name": "梦旅人",
+        "brewery": "美奇乐",
+        "style": "IPL",
+        "abv": "4.6%",
+        "bar": "吞吐 TuneTo",
+        "image": "https://img.nomenuapp.com/prod/products/f4699a60-95c8-4086-8172-73b1e26b4a27/a46ba65f-3706-4617-808e-4445a0d5d393.jpg",
+        "group": "拉格",
+        "updated_at": "2026-09-10T05:34:03.731364+00:00"
+      },
+      {
+        "name": "沁柠之巅",
+        "brewery": "野鹅微醺",
+        "style": "三倍干投双倍浑浊IPA",
+        "abv": "8%",
+        "bar": "酒宵 Drunken Night",
+        "image": "https://agtujigvxxdppngirqtu.supabase.co/storage/v1/object/public/taplist-media/2c191730-69f6-4031-8256-91aa59e5bc52/drinks/eb5191e4-4029-4678-8692-26052441b390/IMG_2628.jpg",
+        "serving": "M ¥50 / L ¥60",
+        "group": "IPA",
+        "updated_at": "2026-09-10T04:04:09.860425+00:00"
+      },
+      {
+        "name": "复古柠檬水",
+        "brewery": "猫宁",
+        "style": "苹果酒",
+        "abv": "6%",
+        "bar": "夜游",
+        "image": "https://img.nomenuapp.com/prod/tenants/81a90487-39c9-46bb-b221-68ff631275d6/drinks/96ed1e53-4a4e-4e88-b003-bf693cab741f/mtu3hhsf-v4wv4emq9v.jpg",
+        "serving": "M ¥62 / L ¥82",
+        "group": "其他风格",
+        "updated_at": "2026-09-09T12:48:57.988747+00:00"
+      },
+      {
+        "name": "偏航",
+        "brewery": "艾薇儿",
+        "style": "西海岸IPA",
+        "abv": "7%",
+        "bar": "Empty Cup 空杯",
+        "image": "https://img.nomenuapp.com/prod/products/31798235-e312-4955-a9c4-b5b3e45e1a01/e9412a68-7f71-49b4-bd72-74775ff6e1e9.jpg",
+        "group": "IPA",
+        "updated_at": "2026-09-09T12:44:25.804932+00:00"
+      },
+      {
+        "name": "创/世纪",
+        "brewery": "FEVER",
+        "style": "单一世纪酒花西海岸IPA",
+        "abv": "6.4%",
+        "bar": "夜游",
+        "image": "https://img.nomenuapp.com/prod/products/cf3a6dec-10f1-4037-88ac-b444a12b569b/96f852b1-fa43-4c81-a171-a6e475a7397c.jpg",
+        "serving": "M ¥42 / L ¥62",
+        "group": "IPA",
+        "updated_at": "2026-09-09T12:43:21.092346+00:00"
+      },
+      {
+        "name": "黑鹰",
+        "brewery": "分野酿造",
+        "style": "多特蒙德出口型拉格",
+        "abv": "5%",
+        "bar": "夜游",
+        "image": "https://img.nomenuapp.com/prod/products/898016e2-3f2b-4911-ab14-27e37f4b156e/4cec9251-a144-4d9c-897e-c5d897c93a6d.jpg",
+        "serving": "L ¥50",
+        "group": "拉格",
+        "updated_at": "2026-09-09T11:26:01.216519+00:00"
+      },
+      {
+        "name": "气泡维纳斯",
+        "brewery": "花雅酿造",
+        "style": "无醇苹果汁",
+        "abv": "0%",
+        "bar": "亭子间 Beer Garret",
+        "image": "https://img.nomenuapp.com/prod/tenants/26597d55-8a12-4185-b3ef-cb9a3ac1773a/drinks/c74141bb-0b0c-4d1b-ac16-b9745e5e121e/c3a8de42-147d-4c05-9a1d-e9dc1264d14b.jpg",
+        "serving": "中杯 ¥30 / 大杯 ¥40",
+        "group": "其他风格",
+        "updated_at": "2026-09-09T10:12:53.356522+00:00"
+      },
+      {
+        "name": "七分熟",
+        "brewery": "野鹅微醺",
+        "style": "野菌拉格",
+        "abv": "4.5%",
+        "bar": "亭子间 Beer Garret",
+        "image": "https://img.nomenuapp.com/prod/products/51beb823-4a55-471a-806a-f0d2debc1db4/5a50dade-f5ec-4212-bcaf-a766030cbca9.jpg",
+        "serving": "中杯 ¥50 / 大杯 ¥60",
+        "group": "拉格",
+        "updated_at": "2026-09-09T10:11:44.69058+00:00"
+      }
+    ]
+
+    const $ = id => document.getElementById(id);
+    const canvas = $('canvas');
+    const ctx = canvas.getContext('2d');
+
+    const controls = {
+      city: $('cityInput'), cityEn: $('cityEnInput'), title: $('titleInput'), dateline: $('datelineInput'),
+      tapCount: $('tapCountInput'), barCount: $('barCountInput'), closing: $('closingInput'),
+      data: $('dataInput'), apply: $('applyButton'), page: $('pageInput'), filename: $('filenameInput'),
+      download: $('downloadButton'), downloadAll: $('downloadAllButton'), clearCover: $('clearCoverButton')
+    };
+
+    let items = structuredClone(initialItems);
+    let remoteImages = new Map();
+    const coverState = { images: Array(5).fill(null) };
+    let activeThemeKey = new URLSearchParams(location.search).get('theme') || 'noir';
+    if (!THEMES[activeThemeKey]) activeThemeKey = 'noir';
+    let plan = [];
+    let listCache = [];
+
+    controls.data.value = JSON.stringify(initialItems, null, 2);
+
+    const theme = () => THEMES[activeThemeKey];
+    const pad2 = n => String(n).padStart(2, '0');
+    const val = (input, fallback) => input.value.trim() || fallback;
+
+    function hexA(hex, a) {
+      const h = hex.replace('#', '');
+      const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16);
+      return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+    }
+
+    // ---------- Grain textures ----------
+    function makeGrainPattern(alpha, dark) {
+      const tile = document.createElement('canvas');
+      tile.width = 160; tile.height = 160;
+      const g = tile.getContext('2d');
+      const imgData = g.createImageData(160, 160);
+      const buf = imgData.data;
+      let seed = dark ? 4219 : 9187;
+      for (let i = 0; i < buf.length; i += 4) {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        const v = (seed >>> 24) & 255;
+        const c = dark ? (v > 128 ? 255 : 0) : (v > 140 ? 255 : 35);
+        buf[i] = c; buf[i + 1] = c; buf[i + 2] = c;
+        buf[i + 3] = Math.floor(alpha * 255 * ((v % 100) / 100));
+      }
+      g.putImageData(imgData, 0, 0);
+      return ctx.createPattern(tile, 'repeat');
+    }
+    const paperGrain = makeGrainPattern(0.055, false);
+    const darkGrain = makeGrainPattern(0.045, true);
+
+    // ---------- Typography / drawing helpers ----------
+    function font(size, weight = 400, family = 'sans') {
+      if (family === 'mono') return `${weight} ${size}px "SFMono-Regular","SF Mono",Menlo,Consolas,monospace`;
+      // Chinese-first Apple-grade typography across all headings & body
+      return `${weight} ${size}px "PingFang SC","Hiragino Sans GB","Noto Sans CJK SC","Microsoft YaHei",-apple-system,sans-serif`;
+    }
+
+    function drawText(str, x, y, o = {}) {
+      const { size = 28, weight = 400, color = '#fff', align = 'left', family = 'sans', letterSpacing = 0 } = o;
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.font = font(size, weight, family);
+      ctx.textBaseline = 'top';
+      ctx.textAlign = align;
+      const s = String(str ?? '');
+      if (letterSpacing && align === 'left') {
+        let cx = x;
+        for (const ch of s) { ctx.fillText(ch, cx, y); cx += ctx.measureText(ch).width + letterSpacing; }
+      } else {
+        ctx.fillText(s, x, y);
+      }
+      ctx.restore();
+    }
+
+    function measure(str, size, weight = 400, family = 'sans') {
+      ctx.save();
+      ctx.font = font(size, weight, family);
+      const w = ctx.measureText(String(str ?? '')).width;
+      ctx.restore();
+      return w;
+    }
+
+    function fitText(str, x, y, maxW, size, minSize, o = {}) {
+      let z = size;
+      const s = String(str ?? '');
+      const w = o.weight || 400, f = o.family || 'sans';
+      while (measure(s, z, w, f) > maxW && z > minSize) z -= 1.5;
+      let out = s;
+      if (measure(out, z, w, f) > maxW) {
+        while (out.length > 1 && measure(out + '…', z, w, f) > maxW) out = out.slice(0, -1);
+        out += '…';
+      }
+      drawText(out, x, y, { ...o, size: z });
+      return z;
+    }
+
+    function wrapLines(str, maxW, size, weight, family, maxLines = 2) {
+      const chars = Array.from(String(str ?? ''));
+      const lines = [];
+      let cur = '';
+      let i = 0;
+      for (; i < chars.length; i++) {
+        const test = cur + chars[i];
+        if (cur && measure(test, size, weight, family) > maxW) {
+          lines.push(cur);
+          cur = '';
+          if (lines.length === maxLines) break;
+          cur = chars[i];
+        } else {
+          cur = test;
+        }
+      }
+      if (lines.length < maxLines && cur) { lines.push(cur); i = chars.length; }
+      if (i < chars.length && lines.length) {
+        let last = lines[lines.length - 1];
+        while (last.length > 1 && measure(last + '…', size, weight, family) > maxW) last = last.slice(0, -1);
+        lines[lines.length - 1] = last + '…';
+      }
+      return lines;
+    }
+
+    function roundRectPath(x, y, w, h, r) {
+      const rr = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rr);
+      ctx.arcTo(x + w, y + h, x, y + h, rr);
+      ctx.arcTo(x, y + h, x, y, rr);
+      ctx.arcTo(x, y, x + w, y, rr);
+      ctx.closePath();
+    }
+
+    function fillRound(x, y, w, h, r, fill, stroke = null, lw = 1) {
+      ctx.save();
+      roundRectPath(x, y, w, h, r);
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+      ctx.restore();
+    }
+
+    function line(x1, y1, x2, y2, color, width = 1) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // ---------- Image helpers ----------
+    // Clean edge-to-edge cover when aspect ratios are compatible (no muddy sidebars);
+    // graceful contain on a clean neutral backdrop only for extreme wide/tall labels.
+    function drawArt(img, x, y, w, h, radius = 10, bg = '#151513') {
+      const imgRatio = img.naturalWidth / img.naturalHeight;
+      const boxRatio = w / h;
+      const distortion = Math.max(imgRatio / boxRatio, boxRatio / imgRatio);
+      ctx.save();
+      roundRectPath(x, y, w, h, radius);
+      ctx.fillStyle = bg;
+      ctx.fill();
+      ctx.clip();
+      if (distortion <= 1.48) {
+        const s = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+        const dw = img.naturalWidth * s, dh = img.naturalHeight * s;
+        ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+      } else {
+        const pad = Math.round(Math.min(w, h) * 0.05);
+        const s = Math.min((w - pad * 2) / img.naturalWidth, (h - pad * 2) / img.naturalHeight);
+        const dw = img.naturalWidth * s, dh = img.naturalHeight * s;
+        ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+      }
+      ctx.restore();
+    }
+
+    // ---------- Data helpers ----------
+    function formatAbv(raw) {
+      if (raw == null || raw === '') return '';
+      const m = String(raw).match(/(\d+(?:\.\d+)?)/);
+      if (!m) return String(raw);
+      return `${Number(m[1]).toFixed(1)}%`;
+    }
+
+    function classifyStyle(styleText, group) {
+      const test = s => String(s || '').toLowerCase();
+      const pick = s => {
+        if (/酸|古斯|gose|sour|柏林|兰比克|lambic|西打|cider/.test(s)) return { key: 'sour', pillBg: 'rgba(182,75,50,0.13)', pillBorder: 'rgba(182,75,50,0.30)', pillText: '#9e3b25' };
+        if (/ipa|浑浊|西海岸|neipa|ddh|tdh|酒花/.test(s)) return { key: 'ipa', pillBg: 'rgba(196,134,38,0.15)', pillBorder: 'rgba(196,134,38,0.32)', pillText: '#8f5d10' };
+        if (/赛松|saison|野菌|农舍|farmhouse|wild|布雷特/.test(s)) return { key: 'wild', pillBg: 'rgba(54,114,79,0.13)', pillBorder: 'rgba(54,114,79,0.30)', pillText: '#265c3d' };
+        if (/世涛|stout|波特|porter|深色|黑啤|dunkel|帝国/.test(s)) return { key: 'dark', pillBg: 'rgba(84,59,44,0.14)', pillBorder: 'rgba(84,59,44,0.30)', pillText: '#4e3526' };
+        if (/拉格|lager|皮尔森|pils|小麦|wheat|白啤|科隆|kolsch|kölsch/.test(s)) return { key: 'crisp', pillBg: 'rgba(49,93,97,0.13)', pillBorder: 'rgba(49,93,97,0.28)', pillText: '#265357' };
+        return null;
+      };
+      return pick(test(styleText)) || pick(test(group)) ||
+        { key: 'other', pillBg: 'rgba(95,96,89,0.12)', pillBorder: 'rgba(95,96,89,0.26)', pillText: '#4c4e47' };
+    }
+
+    const featuredItems = () => items.filter(x => x.featured).slice(0, 5);
+    const collageImage = index => coverState.images[index] || remoteImages.get(featuredItems()[index]?.image) || null;
+
+    function groupedBars() {
+      const groups = [];
+      const byBar = new Map();
+      for (const item of items) {
+        if (!byBar.has(item.bar)) {
+          const g = { bar: item.bar, items: [] };
+          byBar.set(item.bar, g);
+          groups.push(g);
+        }
+        byBar.get(item.bar).items.push(item);
+      }
+      return groups;
+    }
+
+    const L = { top: 144, bottom: 1334, head: 68, gap: 24, row: 112 };
+
+    function listPages() {
+      const pages = [];
+      let page = [], used = 0;
+      const capacity = L.bottom - L.top;
+      const fixed = L.head + L.gap;
+      const newPage = () => { if (page.length) pages.push(page); page = []; used = 0; };
+      for (const group of groupedBars()) {
+        for (let offset = 0; offset < group.items.length;) {
+          const remaining = group.items.length - offset;
+          const slots = Math.max(0, Math.floor((capacity - used - fixed) / L.row));
+          if (remaining <= slots) {
+            page.push({ bar: group.bar, items: group.items.slice(offset), cont: offset > 0 });
+            used += fixed + remaining * L.row;
+            offset = group.items.length;
+            continue;
+          }
+          // Avoid stranding a single row at the bottom; otherwise pack cleanly so pages aren't half-empty
+          if (page.length && (slots < 2 || (remaining <= 3 && slots < remaining))) {
+            newPage();
+            continue;
+          }
+          let take = Math.max(1, slots);
+          if (remaining - take === 1 && take > 2) take -= 1;
+          page.push({ bar: group.bar, items: group.items.slice(offset, offset + take), cont: offset > 0 });
+          offset += take;
+          newPage();
+        }
+      }
+      if (page.length) pages.push(page);
+      return pages;
+    }
+
+    function buildPlan() {
+      listCache = listPages();
+      plan = [
+        { kind: 'cover', label: '01 封面' },
+        { kind: 'featured', label: '02 新上速览' }
+      ];
+      listCache.forEach((g, i) => plan.push({ kind: 'list', index: i, label: `${pad2(i + 3)} 完整酒单 ${i + 1}/${listCache.length}` }));
+      if (controls.closing.checked) plan.push({ kind: 'closing', label: `${pad2(plan.length + 1)} 品牌尾页` });
+    }
+
+    // ---------- Surfaces ----------
+    function drawDarkSurface(t, rings) {
+      ctx.fillStyle = t.darkBg;
+      ctx.fillRect(0, 0, W, H);
+
+      const glow = ctx.createRadialGradient(120, 80, 20, 120, 80, 900);
+      glow.addColorStop(0, hexA(t.darkAccent, 0.16));
+      glow.addColorStop(0.55, hexA(t.darkAccent, 0.04));
+      glow.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, W, H);
+
+      if (rings) {
+        ctx.save();
+        ctx.strokeStyle = hexA(t.darkAccent, 0.13);
+        ctx.lineWidth = 1.4;
+        for (let r = 150; r <= 780; r += 58) {
+          ctx.beginPath();
+          ctx.arc(800, 930, r, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      ctx.fillStyle = darkGrain;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(244,240,230,0.14)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(36, 36, W - 72, H - 72);
+      ctx.restore();
+    }
+
+    function drawPaperSurface(t) {
+      ctx.fillStyle = t.paperBg;
+      ctx.fillRect(0, 0, W, H);
+      const v = ctx.createRadialGradient(540, 620, 260, 540, 720, 1050);
+      v.addColorStop(0, 'rgba(255,255,255,0.22)');
+      v.addColorStop(1, 'rgba(130,115,92,0.09)');
+      ctx.fillStyle = v;
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = paperGrain;
+      ctx.fillRect(0, 0, W, H);
+      ctx.save();
+      ctx.strokeStyle = t.paperFrame;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(32, 32, W - 64, H - 64);
+      ctx.restore();
+    }
+
+    function drawMasthead(t, rightText) {
+      drawText('NO MENU', 72, 62, { size: 22, weight: 700, color: t.darkAccent, family: 'mono', letterSpacing: 2 });
+      fitText(rightText, 1008, 54, 620, 32, 20, { weight: 700, color: t.darkText, align: 'right' });
+      line(72, 118, 1008, 118, 'rgba(244,240,230,0.16)', 1.2);
+    }
+
+    // Cover background: flat ink, one soft spotlight behind the photo collage, and a fine dot grid.
+    function drawCoverSurface(t) {
+      ctx.fillStyle = t.darkBg;
+      ctx.fillRect(0, 0, W, H);
+
+      const spot = ctx.createRadialGradient(560, 900, 40, 560, 900, 820);
+      spot.addColorStop(0, hexA(t.darkAccent, 0.15));
+      spot.addColorStop(0.55, hexA(t.darkAccent, 0.04));
+      spot.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = spot;
+      ctx.fillRect(0, 0, W, H);
+
+      // Dot grid that fades out toward the top-left corner
+      const dot = hexA(t.darkText, 1);
+      for (let y = 36; y < H - 36; y += 36) {
+        for (let x = 36; x < W - 36; x += 36) {
+          const fade = Math.min(1, Math.hypot(x - 1080, y - 0) / 900);
+          ctx.fillStyle = dot.replace(/[\d.]+\)$/, `${(0.16 * fade).toFixed(3)})`);
+          ctx.fillRect(x, y, 2, 2);
+        }
+      }
+
+      ctx.fillStyle = darkGrain;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(244,240,230,0.14)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(36, 36, W - 72, H - 72);
+      ctx.restore();
+    }
+
+    // ---------- SLIDE 01: Cover (Asymmetric Swiss Editorial Spread) ----------
+    // Exact 2-column Swiss grid (Left: 72..552, Gutter: 24, Right: 576..1008)
+    const coverGrid = [
+      { x: 576, y: 186, w: 432, h: 594, kind: 'portrait' },  // 01: Top-right hero (0.73:1)
+      { x: 72,  y: 804, w: 480, h: 312, kind: 'landscape' }, // 02: Mid-left wide (1.54:1)
+      { x: 576, y: 804, w: 432, h: 564, kind: 'portrait' },  // 03: Bottom-right tall (0.77:1)
+      { x: 72,  y: 1138, w: 230, h: 230, kind: 'square' },   // 04: Bottom-left square 1
+      { x: 322, y: 1138, w: 230, h: 230, kind: 'square' }    // 05: Bottom-left square 2
+    ];
+
+    function inferDateLabel() {
+      const manual = controls.dateline.value.trim();
+      if (manual) return manual;
+      let latest = '';
+      for (const it of items) {
+        if (it.updated_at && String(it.updated_at) > latest) latest = String(it.updated_at);
+      }
+      const m = latest.match(/(\d{4})-(\d{2})-(\d{2})/);
+      return m ? `${m[2]}.${m[3]}` : '';
+    }
+
+    function cornerBrightness(img) {
+      try {
+        const s = document.createElement('canvas');
+        s.width = 12; s.height = 12;
+        const sc = s.getContext('2d');
+        sc.drawImage(img, 0, 0, 12, 12);
+        const pts = [[0, 0], [11, 0], [0, 11], [11, 11]];
+        let sum = 0;
+        for (const [px, py] of pts) {
+          const d = sc.getImageData(px, py, 1, 1).data;
+          sum += 0.299 * d[0] + 0.587 * d[1] + 0.114 * d[2];
+        }
+        return sum / pts.length;
+      } catch {
+        return 128;
+      }
+    }
+
+    function resolvedCoverImages() {
+      if (coverState.images.some(Boolean)) {
+        return Array.from({ length: 5 }, (_, i) => collageImage(i));
+      }
+      const pool = featuredItems().map((item, order) => ({
+        img: remoteImages.get(item.image),
+        order
+      })).filter(x => x.img);
+      if (pool.length < 5) return pool.map(x => x.img);
+      const remaining = [...pool];
+      const takeBest = (targetRatio, preferDarkEdges = false) => {
+        let bestIdx = 0, bestScore = Infinity;
+        remaining.forEach((entry, idx) => {
+          const r = entry.img.naturalWidth / entry.img.naturalHeight;
+          let score = Math.abs(Math.log(r / targetRatio));
+          // Slightly prefer full-bleed / non-white-corner artwork for the tall hero tiles on dark covers
+          if (preferDarkEdges && cornerBrightness(entry.img) > 232) score += 0.35;
+          // Gentle tie-breaker favoring featured order when aspect ratios are close
+          score += entry.order * 0.012;
+          if (score < bestScore) { bestScore = score; bestIdx = idx; }
+        });
+        return remaining.splice(bestIdx, 1)[0].img;
+      };
+      // Assign landscape first, then 2 tall full-bleed portraits, then 2 squares
+      const slot1Landscape = takeBest(1.54, false);
+      const slot0Portrait = takeBest(0.73, true);
+      const slot2Portrait = takeBest(0.77, true);
+      const slot3Square = takeBest(1.0, false);
+      const slot4Square = takeBest(1.0, false);
+      return [slot0Portrait, slot1Landscape, slot2Portrait, slot3Square, slot4Square];
+    }
+
+    function drawCover() {
+      const t = theme();
+      drawCoverSurface(t);
+
+      // Balanced Top Masthead: NO MENU + Date left, poised City right
+      drawText('NO MENU', 72, 62, { size: 26, weight: 700, color: t.darkAccent, family: 'mono', letterSpacing: 2.4 });
+      const dateStr = inferDateLabel();
+      if (dateStr) {
+        drawText(dateStr, 72, 102, { size: 22, weight: 600, color: t.darkMuted, family: 'mono', letterSpacing: 1.6 });
+      }
+
+      const cityCn = val(controls.city, '上海');
+      const cityEn = controls.cityEn.value.trim().toUpperCase();
+      const cs = fitText(cityCn, 1008, 52, 360, 56, 34, { weight: 600, color: t.darkText, align: 'right' });
+      if (cityEn) {
+        drawText(cityEn, 1006, 52 + cs + 8, { size: 15, weight: 600, color: t.darkAccent, align: 'right', family: 'mono', letterSpacing: 1.8 });
+      }
+
+      line(72, 154, 1008, 154, hexA(t.darkAccent, 0.42), 1.4);
+
+      // Left Editorial Typography Column (x = 72..546, y = 186..780)
+      const headline = val(controls.title, '近期新上 Tap');
+      const titleLines = wrapLines(headline, 470, 74, 600, 'sans', 2);
+      let ty = 198;
+      titleLines.forEach(l => {
+        drawText(l, 70, ty, { size: 74, weight: 600, color: t.darkText });
+        ty += 88;
+      });
+
+      // Short editorial gold accent bar
+      fillRound(72, ty + 16, 56, 4, 2, t.darkAccent);
+
+      // Sculptural typographic numbers (no dashboard box)
+      const taps = val(controls.tapCount, String(items.length));
+      const bars = val(controls.barCount, String(new Set(items.map(x => x.bar)).size));
+
+      const stat1Y = Math.max(ty + 62, 366);
+      const w1 = measure(taps, 144, 700, 'mono');
+      drawText(taps, 68, stat1Y, { size: 144, weight: 700, color: t.darkAccent, family: 'mono' });
+      drawText('款新酒', 68 + w1 + 20, stat1Y + 50, { size: 32, weight: 600, color: t.darkText });
+      drawText('NEW TAPS', 68 + w1 + 20, stat1Y + 94, { size: 16, weight: 600, color: t.darkMuted, family: 'mono', letterSpacing: 1.6 });
+
+      line(72, stat1Y + 178, 524, stat1Y + 178, 'rgba(244,240,230,0.14)', 1.2);
+
+      const stat2Y = stat1Y + 208;
+      const w2 = measure(bars, 128, 700, 'mono');
+      drawText(bars, 68, stat2Y, { size: 128, weight: 700, color: t.darkText, family: 'mono' });
+      drawText('家酒吧', 68 + w2 + 20, stat2Y + 42, { size: 32, weight: 600, color: t.darkAccent });
+      drawText('VENUES', 68 + w2 + 20, stat2Y + 86, { size: 16, weight: 600, color: t.darkMuted, family: 'mono', letterSpacing: 1.6 });
+
+      // Asymmetric 5-tile gallery (real beer art only, zero awkward cropping)
+      const coverImgs = resolvedCoverImages();
+      coverGrid.forEach((slot, index) => {
+        const img = coverImgs[index];
+        if (!img) return;
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.48)';
+        ctx.shadowBlur = 26;
+        ctx.shadowOffsetY = 12;
+        fillRound(slot.x, slot.y, slot.w, slot.h, 14, t.darkCard);
+        ctx.restore();
+        drawArt(img, slot.x, slot.y, slot.w, slot.h, 14, '#141412');
+        fillRound(slot.x, slot.y, slot.w, slot.h, 14, null, 'rgba(255,255,255,0.15)', 1.2);
+      });
+    }
+
+    // ---------- SLIDE 02: Neutral 5-Tap Preview (Equal Treatment for Every Bar) ----------
+    function drawFeatured() {
+      const t = theme();
+      drawDarkSurface(t, false);
+      drawMasthead(t, val(controls.city, '上海'));
+
+      const picks = featuredItems();
+      const n = picks.length;
+
+      if (!n) {
+        drawText('请在 JSON 中为酒款标记 "featured": true', 72, 220, { size: 26, color: t.darkMuted });
+        return;
+      }
+
+      const startY = 158, cardH = 212, gap = 22, cardW = 936;
+      picks.forEach((item, i) => {
+        const cy = startY + i * (cardH + gap);
+        fillRound(72, cy, cardW, cardH, 16, t.darkCard, t.darkCardBorder, 1.2);
+
+        const artSize = 176;
+        const ax = 72 + 18, ay = cy + 18;
+        const img = remoteImages.get(item.image);
+        if (img) {
+          drawArt(img, ax, ay, artSize, artSize, 10, '#141412');
+          fillRound(ax, ay, artSize, artSize, 10, null, 'rgba(255,255,255,0.12)', 1);
+        }
+
+        const tx = img ? ax + artSize + 28 : 104;
+        const rightReserve = 200;
+        const maxW = 72 + cardW - tx - rightReserve;
+
+        // Bar name (gold)
+        fitText(item.bar || '', tx, cy + 34, maxW, 21, 15, { weight: 600, color: t.darkAccent });
+        // Beer name (clean Chinese display)
+        fitText(item.name || '', tx, cy + 70, maxW, 35, 22, { weight: 600, color: t.darkText });
+        // Brewery + inline style pill
+        const brew = item.brewery || '';
+        const brewW = brew ? Math.min(260, measure(brew, 20, 400)) : 0;
+        if (brew) fitText(brew, tx, cy + 130, 260, 20, 14, { weight: 400, color: t.darkMuted });
+
+        if (item.style) {
+          const st = String(item.style);
+          const pillX = brew ? tx + brewW + 16 : tx;
+          const availPillW = Math.max(80, maxW - (pillX - tx));
+          const pillW = Math.min(availPillW, measure(st, 16, 500) + 24);
+          fillRound(pillX, cy + 126, pillW, 32, 8, hexA(t.darkAccent, 0.13), hexA(t.darkAccent, 0.34), 1);
+          fitText(st, pillX + 12, cy + 132, pillW - 24, 16, 12, { weight: 500, color: t.darkText });
+        }
+
+        // Right column: Tabular ABV + optional serving
+        const abv = formatAbv(item.abv);
+        if (abv) {
+          drawText(abv, 72 + cardW - 28, cy + 64, { size: 36, weight: 700, color: t.darkText, align: 'right', family: 'mono' });
+        }
+        if (item.serving) {
+          fitText(item.serving, 72 + cardW - 28, cy + 124, 210, 17, 12, { weight: 500, color: t.darkAccent, align: 'right', family: 'mono' });
+        }
+      });
+
+      // Quiet minimal footer
+      line(72, 1344, 1008, 1344, 'rgba(244,240,230,0.12)', 1.2);
+      drawText('完整酒单见后页  →', 72, 1364, { size: 18, weight: 500, color: t.darkMuted });
+      drawText(`02 / ${pad2(plan.length)}`, 1008, 1366, { size: 17, weight: 600, color: t.darkMuted, align: 'right', family: 'mono', letterSpacing: 1 });
+    }
+
+    // ---------- SLIDE 03+: Bar-grouped Full Tap List ----------
+    function drawList(pageIndex) {
+      const t = theme();
+      drawPaperSurface(t);
+
+      drawText('NO MENU', 72, 60, { size: 22, weight: 700, color: t.paperBrand, family: 'mono', letterSpacing: 2 });
+      fitText(`${val(controls.city, '上海')} · 完整酒单`, 1008, 54, 620, 28, 18, { weight: 600, color: t.paperBrand, align: 'right' });
+      line(72, 106, 1008, 106, t.paperBrand, 1.8);
+
+      const groups = listCache[pageIndex] || [];
+      const hasImages = items.some(i => i.image);
+      const thumb = 84;
+      const textX = hasImages ? 72 + thumb + 22 : 72;
+      let y = L.top;
+
+      for (const group of groups) {
+        fitText(group.cont ? `${group.bar} · 续` : group.bar, 72, y + 4, 720, 34, 22, { weight: 600, color: t.paperInk });
+        const tapLabel = `${group.items.length} ${group.items.length === 1 ? 'TAP' : 'TAPS'}`;
+        drawText(tapLabel, 1008, y + 14, { size: 16, weight: 700, color: t.paperAccent, align: 'right', family: 'mono', letterSpacing: 1 });
+        line(72, y + 54, 1008, y + 54, t.paperBrand, 1.4);
+        y += L.head;
+
+        group.items.forEach((item, idx) => {
+          const ry = y + idx * L.row;
+          if (idx > 0) line(72, ry, 1008, ry, t.paperRule, 1.1);
+
+          if (hasImages) {
+            const img = remoteImages.get(item.image);
+            if (img) {
+              ctx.save();
+              ctx.shadowColor = 'rgba(20,24,20,0.12)';
+              ctx.shadowBlur = 10;
+              ctx.shadowOffsetY = 3;
+              fillRound(72, ry + 14, thumb, thumb, 10, '#f7f4ee');
+              ctx.restore();
+              drawArt(img, 72, ry + 14, thumb, thumb, 10, '#f7f4ee');
+              fillRound(72, ry + 14, thumb, thumb, 10, null, 'rgba(23,28,24,0.12)', 1);
+            }
+          }
+
+          const rightW = 200;
+          const maxW = 1008 - textX - rightW;
+          fitText(item.brewery || '', textX, ry + 12, maxW, 17, 13, { weight: 500, color: t.paperMuted });
+          fitText(item.name || '', textX, ry + 34, maxW, 28, 19, { weight: 600, color: t.paperInk });
+
+          const cls = classifyStyle(item.style, item.group);
+          const st = String(item.style || item.group || '精酿啤酒');
+          const pillW = Math.min(520, measure(st, 15, 500) + 22);
+          fillRound(textX, ry + 72, pillW, 26, 6, cls.pillBg, cls.pillBorder, 1);
+          fitText(st, textX + 11, ry + 76, pillW - 22, 15, 11, { weight: 500, color: cls.pillText });
+
+          const abv = formatAbv(item.abv);
+          if (abv) drawText(abv, 1008, ry + 24, { size: 25, weight: 700, color: t.paperBrand, align: 'right', family: 'mono' });
+          if (item.serving) fitText(item.serving, 1008, ry + 64, 300, 16, 11, { weight: 600, color: t.paperAccent, align: 'right', family: 'mono' });
+        });
+        y += group.items.length * L.row + L.gap;
+      }
+
+      // Minimal footer (no repetitive platform search text)
+      line(72, 1352, 1008, 1352, t.paperRule, 1.1);
+      drawText(`NO MENU · ${val(controls.city, '上海')}`, 72, 1372, { size: 16, weight: 600, color: t.paperMuted, family: 'mono', letterSpacing: 1.2 });
+      const total = plan.length;
+      drawText(`${pad2(pageIndex + 3)} / ${pad2(total)}`, 1008, 1372, { size: 16, weight: 700, color: t.paperMuted, align: 'right', family: 'mono', letterSpacing: 1 });
+    }
+
+    // ---------- SLIDE LAST: Minimal No Menu Introduction (No Beer Images) ----------
+    function drawClosing() {
+      const t = theme();
+      drawCoverSurface(t);
+      drawMasthead(t, val(controls.city, '上海'));
+
+      // Serene centered architectural brand card
+      const cx = W / 2;
+
+      drawText('NO MENU', cx, 420, { size: 92, weight: 700, color: t.darkAccent, align: 'center', family: 'mono' });
+      fillRound(cx - 44, 548, 88, 3, 2, hexA(t.darkAccent, 0.72));
+
+      drawText('实时查看城市精酿酒吧酒单', cx, 600, { size: 44, weight: 600, color: t.darkText, align: 'center' });
+      drawText(`覆盖${val(controls.city, '上海')}等多城精酿空间 · 酒头动态随酒吧更新`, cx, 672, { size: 24, weight: 400, color: t.darkMuted, align: 'center' });
+
+      // Single clean search CTA block
+      const boxW = 540, boxH = 104, boxX = cx - boxW / 2, boxY = 796;
+      fillRound(boxX, boxY, boxW, boxH, 16, t.darkCard, hexA(t.darkAccent, 0.45), 1.4);
+      drawText('相关平台搜索：No Menu', cx, boxY + 34, { size: 32, weight: 600, color: t.darkText, align: 'center' });
+
+      // Quiet bottom disclaimer & page counter
+      line(72, 1344, 1008, 1344, 'rgba(244,240,230,0.12)', 1.2);
+      drawText('酒款可能随酒吧实时更新，到店前建议查看实时酒单', 72, 1364, { size: 17, weight: 400, color: t.darkMuted });
+      drawText(`${pad2(plan.length)} / ${pad2(plan.length)}`, 1008, 1366, { size: 16, weight: 600, color: t.darkMuted, align: 'right', family: 'mono', letterSpacing: 1 });
+    }
+
+    // ---------- Rendering / UI ----------
+    function draw() {
+      const p = Math.min(Math.max(Number(controls.page.value) || 0, 0), plan.length - 1);
+      const entry = plan[p];
+      ctx.clearRect(0, 0, W, H);
+      if (entry.kind === 'cover') drawCover();
+      else if (entry.kind === 'featured') drawFeatured();
+      else if (entry.kind === 'list') drawList(entry.index);
+      else drawClosing();
+      $('strip').querySelectorAll('.page-pill').forEach((pill, idx) => pill.classList.toggle('active', idx === p));
+    }
+
+    function renderThemes() {
+      const box = $('themeSwatches');
+      box.innerHTML = '';
+      for (const [key, th] of Object.entries(THEMES)) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `swatch-btn${key === activeThemeKey ? ' active' : ''}`;
+        b.innerHTML = `<span class="swatch-dots">${th.swatches.map(c => `<i style="background:${c}"></i>`).join('')}</span><span>${th.name}</span>`;
+        b.onclick = () => { activeThemeKey = key; renderThemes(); draw(); };
+        box.appendChild(b);
+      }
+    }
+
+    function rebuildPages() {
+      buildPlan();
+      const params = new URLSearchParams(location.search);
+      const requested = params.has('page') ? Number(params.get('page')) : NaN;
+      const current = Number.isFinite(requested)
+        ? Math.min(Math.max(requested, 0), plan.length - 1)
+        : Math.min(Number(controls.page.value) || 0, plan.length - 1);
+
+      controls.page.innerHTML = '';
+      const strip = $('strip');
+      strip.innerHTML = '';
+      plan.forEach((entry, i) => {
+        const opt = document.createElement('option');
+        opt.value = String(i);
+        opt.textContent = entry.label;
+        controls.page.appendChild(opt);
+
+        const pill = document.createElement('button');
+        pill.type = 'button';
+        pill.className = 'page-pill';
+        pill.textContent = entry.label;
+        pill.onclick = () => { controls.page.value = String(i); draw(); };
+        strip.appendChild(pill);
+      });
+      controls.page.value = String(current);
+
+      const badge = document.createElement('span');
+      badge.className = 'status-badge';
+      badge.textContent = `1080 × 1440 · ${items.length} taps · ${new Set(items.map(x => x.bar)).size} bars`;
+      strip.appendChild(badge);
+    }
+
+    function preload() {
+      document.body.dataset.ready = '0';
+      let pending = 0;
+      for (const item of items) {
+        if (!item.image || remoteImages.has(item.image)) continue;
+        pending += 1;
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        const done = () => {
+          pending -= 1;
+          if (pending === 0) document.body.dataset.ready = '1';
+          draw();
+        };
+        img.onload = () => { remoteImages.set(item.image, img); done(); };
+        img.onerror = done;
+        img.src = item.image;
+      }
+      if (pending === 0) { document.body.dataset.ready = '1'; draw(); }
+    }
+
+    function applyData() {
+      try {
+        const parsed = JSON.parse(controls.data.value);
+        if (!Array.isArray(parsed)) throw new Error('not array');
+        items = parsed;
+        remoteImages = new Map();
+        controls.tapCount.value = String(items.length);
+        controls.barCount.value = String(new Set(items.map(x => x.bar)).size);
+        rebuildPages();
+        preload();
+      } catch {
+        alert('JSON 格式有误，请检查后重试。');
+      }
+    }
+
+    function loadCoverImage(file, index) {
+      if (!file || !file.type.startsWith('image/')) return;
+      const url = URL.createObjectURL(file);
+      const image = new Image();
+      image.onload = () => {
+        const prev = coverState.images[index];
+        if (prev?.src?.startsWith('blob:')) URL.revokeObjectURL(prev.src);
+        coverState.images[index] = image;
+        const drop = document.querySelector(`[data-drop="${index}"]`);
+        drop.classList.add('has-image');
+        drop.querySelector('.drop-copy').innerHTML = `<strong>${file.name}</strong>点击可替换图片`;
+        draw();
+      };
+      image.src = url;
+    }
+
+    function clearCoverImages() {
+      coverState.images.forEach(img => { if (img?.src?.startsWith('blob:')) URL.revokeObjectURL(img.src); });
+      coverState.images = Array(5).fill(null);
+      const labels = ['右上主图（竖版）', '中左横图（横版）', '右下大图（竖版）', '左下左图（方图）', '左下右图（方图）'];
+      document.querySelectorAll('.drop').forEach((drop, i) => {
+        drop.classList.remove('has-image');
+        drop.querySelector('.drop-copy').innerHTML = `<strong>${labels[i]}</strong>点击或拖入图片`;
+        drop.querySelector('input').value = '';
+      });
+      draw();
+    }
+
+    function downloadPage(p) {
+      controls.page.value = String(p);
+      draw();
+      const a = document.createElement('a');
+      a.download = `${controls.filename.value || 'no-menu-xhs-choice'}-${pad2(p + 1)}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    }
+
+    controls.apply.addEventListener('click', applyData);
+    controls.page.addEventListener('change', draw);
+    controls.closing.addEventListener('change', () => { rebuildPages(); draw(); });
+    for (const el of [controls.city, controls.cityEn, controls.title, controls.dateline, controls.tapCount, controls.barCount]) el.addEventListener('input', draw);
+    controls.download.addEventListener('click', () => downloadPage(Number(controls.page.value) || 0));
+    controls.downloadAll.addEventListener('click', () => {
+      const total = plan.length;
+      for (let i = 0; i < total; i++) setTimeout(() => downloadPage(i), i * 380);
+      setTimeout(() => { controls.page.value = '0'; draw(); }, total * 380 + 300);
+    });
+    controls.clearCover.addEventListener('click', clearCoverImages);
+
+    for (const input of document.querySelectorAll('[data-cover-image]')) {
+      input.addEventListener('change', e => loadCoverImage(e.target.files[0], Number(input.dataset.coverImage)));
+    }
+    for (const drop of document.querySelectorAll('.drop')) {
+      for (const name of ['dragenter', 'dragover']) drop.addEventListener(name, e => { e.preventDefault(); drop.classList.add('dragging'); });
+      for (const name of ['dragleave', 'drop']) drop.addEventListener(name, e => { e.preventDefault(); drop.classList.remove('dragging'); });
+      drop.addEventListener('drop', e => loadCoverImage(e.dataTransfer.files[0], Number(drop.dataset.drop)));
+    }
+
+    renderThemes();
+    rebuildPages();
+    preload();
+  </script>
+</body>
+</html>

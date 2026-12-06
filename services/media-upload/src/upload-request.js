@@ -11,6 +11,7 @@ const MIME_EXTENSIONS = new Map([
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 const SAFE_FILE = '[A-Za-z0-9_-][A-Za-z0-9._-]{0,119}'
 const OBJECT_PATHS = [
+  new RegExp(`^prod/tenants/(${UUID})/logos/[A-Za-z0-9_-]{1,100}[.]jpg$`),
   new RegExp(`^prod/tenants/(${UUID})/covers/${SAFE_FILE}$`, 'i'),
   new RegExp(`^prod/tenants/(${UUID})/drinks/${UUID}/${SAFE_FILE}$`, 'i'),
   new RegExp(`^prod/events/(${UUID})/${UUID}/${SAFE_FILE}$`, 'i'),

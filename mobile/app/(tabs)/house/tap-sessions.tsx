@@ -16,8 +16,8 @@ import { LAYOUT, RADIUS, SPACING, THEME } from '../../../lib/theme'
 const SHANGHAI_TIME_ZONE = 'Asia/Shanghai'
 
 const STATUS_OPTIONS: { key: TapLifecycleSessionStatus; label: string }[] = [
-  { key: 'completed', label: '已完成' },
-  { key: 'active', label: '进行中' },
+  { key: 'completed', label: '已结束' },
+  { key: 'active', label: '在枪中' },
 ]
 
 function finiteNumber(value: number | null | undefined): number | null {
@@ -101,16 +101,16 @@ function tapLabel(value: number | null | undefined): string | null {
 function endReasonLabel(reason: string | null | undefined): string | null {
   switch (reason) {
     case 'sold_out':
-      return '售罄结束'
+      return '售罄'
     case 'replace':
     case 'replaced':
-      return '换酒下枪'
+      return '换酒'
     case 'clear':
     case 'manual_clear':
-      return '手动下枪'
+      return '清空酒头'
     case 'archive':
     case 'archived':
-      return '归档下枪'
+      return '酒款归档'
     default:
       return null
   }
@@ -119,7 +119,7 @@ function endReasonLabel(reason: string | null | undefined): string | null {
 function sessionTimeline(session: TapLifecycleSession): string | null {
   const started = formatDateTime(session.started_at)
   const ended = formatDateTime(session.ended_at)
-  const endedLabel = session.end_reason === 'sold_out' ? '售罄' : '下枪'
+  const endedLabel = '结束'
 
   if (session.accuracy === 'partial_start') {
     return ended ? `${ended} ${endedLabel}` : null
@@ -183,7 +183,7 @@ function SessionRow({ session, last }: { session: TapLifecycleSession; last: boo
         </Text>
         {isPartial ? (
           <View style={[styles.accuracyBadge, styles.partialBadge]}>
-            <Text style={[styles.accuracyBadgeText, styles.partialBadgeText]}>起点不完整</Text>
+            <Text style={[styles.accuracyBadgeText, styles.partialBadgeText]}>缺上枪时间</Text>
           </View>
         ) : null}
       </View>
@@ -217,7 +217,7 @@ function SessionRow({ session, last }: { session: TapLifecycleSession; last: boo
       {timeline ? <Text style={styles.sessionMeta}>{timeline}</Text> : null}
       {endReason || session.actor_name?.trim() ? (
         <Text style={styles.sessionMeta}>
-          {[endReason, session.actor_name?.trim() ? `操作人【${session.actor_name.trim()}】` : null]
+          {[endReason ? `结束方式 · ${endReason}` : null, session.actor_name?.trim() ? `操作人【${session.actor_name.trim()}】` : null]
             .filter(Boolean)
             .join(' · ')}
         </Text>
@@ -252,7 +252,7 @@ export default function TapLifecycleSessionsScreen() {
       if (requestId === requestIdRef.current) setResult(next)
     } catch (e) {
       if (requestId === requestIdRef.current) {
-        setError(e instanceof Error ? e.message : '加载在枪周期失败')
+        setError(e instanceof Error ? e.message : '加载在枪记录失败')
       }
     } finally {
       if (requestId === requestIdRef.current) setLoading(false)
@@ -278,8 +278,8 @@ export default function TapLifecycleSessionsScreen() {
 
   return (
     <Screen scroll contentStyle={styles.screenContent}>
-      <HouseSubheader title="在枪周期" />
-      <Text style={styles.intro}>一个周期从上枪开始，到下枪结束。只用准确酒头操作计算时长，已完成默认显示近 30 天。</Text>
+      <HouseSubheader title="在枪记录" compact />
+      <Text style={styles.intro}>在枪记录从上枪开始，到结束供应为止。期间换桶仍属同一条记录。已结束的记录默认显示近 30 天。</Text>
 
       <View style={styles.dataSinceRow}>
         <Ionicons
@@ -318,7 +318,7 @@ export default function TapLifecycleSessionsScreen() {
       {!loading && visibleResult ? (
         <>
           <View style={styles.sectionHeading}>
-            <Text style={styles.sectionTitle}>{status === 'completed' ? '近 30 天已完成周期' : '进行中周期'}</Text>
+            <Text style={styles.sectionTitle}>{status === 'completed' ? '近 30 天结束的记录' : '在枪中的记录'}</Text>
             <Text style={styles.sectionCount}>{sessions.length} 条</Text>
           </View>
 
@@ -326,7 +326,7 @@ export default function TapLifecycleSessionsScreen() {
             <View style={styles.partialNotice}>
               <Ionicons name="information-circle-outline" size={18} color={THEME.goldSoft} />
               <Text style={styles.partialNoticeText}>
-                “起点不完整”表示准确记录开始时该酒已在枪，因此不计算完整时长。
+                “缺上枪时间”表示准确记录开始时该酒已在枪，因此不计算完整时长。
               </Text>
             </View>
           ) : null}
@@ -335,12 +335,12 @@ export default function TapLifecycleSessionsScreen() {
             <View style={styles.emptyCard}>
               <Ionicons name="time-outline" size={30} color={THEME.faint} />
               <Text style={styles.emptyTitle}>
-                {status === 'completed' ? '近 30 天暂无已完成周期' : '当前没有进行中周期'}
+                {status === 'completed' ? '近 30 天暂无结束记录' : '当前没有在枪记录'}
               </Text>
               <Text style={styles.emptyText}>
                 {status === 'completed'
-                  ? '准确记录上枪和下枪后，会在这里形成完整周期。'
-                  : '在酒单中完成上枪后，进行中周期会出现在这里。'}
+                  ? '结束供应后，记录会出现在这里。'
+                  : '完成上枪后，记录会出现在这里。'}
               </Text>
             </View>
           ) : (

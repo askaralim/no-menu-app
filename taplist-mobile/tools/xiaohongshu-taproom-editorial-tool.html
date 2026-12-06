@@ -1,0 +1,1701 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>No Menu 城市酒吧特刊 · 小红书海报工具</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0c0d0b;
+      --panel: #141613;
+      --panel-2: #1a1d18;
+      --line: #2d3129;
+      --text: #f3eee3;
+      --muted: #a4a69a;
+      --faint: #707468;
+      --accent: #a8bf7e;
+      --paper: #efe8da;
+      --ink: #141712;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, sans-serif;
+    }
+
+    button, input, textarea, select { font: inherit; }
+
+    .shell {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 430px minmax(0, 1fr);
+    }
+
+    .sidebar {
+      height: 100vh;
+      overflow: auto;
+      padding: 26px 24px 36px;
+      border-right: 1px solid var(--line);
+      background: #10120f;
+    }
+
+    .brand-kicker {
+      font-family: "SFMono-Regular", Menlo, monospace;
+      font-size: 11px;
+      letter-spacing: 2.2px;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .sidebar h1 {
+      margin: 0;
+      font-size: 26px;
+      line-height: 1.18;
+      font-weight: 600;
+      letter-spacing: 0.4px;
+    }
+
+    .intro {
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.65;
+    }
+
+    .group {
+      margin-top: 22px;
+      padding-top: 18px;
+      border-top: 1px solid var(--line);
+    }
+
+    .group-title {
+      margin: 0 0 10px;
+      color: var(--faint);
+      font-family: "SFMono-Regular", Menlo, monospace;
+      font-size: 11px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .field {
+      display: grid;
+      gap: 6px;
+      margin-top: 11px;
+    }
+
+    .field label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .field label span.val {
+      font-family: "SFMono-Regular", Menlo, monospace;
+      color: var(--accent);
+      font-size: 11px;
+    }
+
+    .field input,
+    .field textarea,
+    .field select {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--text);
+      padding: 9px 11px;
+      outline: none;
+      border-radius: 4px;
+      transition: border-color 140ms ease;
+    }
+
+    .field input:focus,
+    .field textarea:focus,
+    .field select:focus {
+      border-color: var(--accent);
+    }
+
+    .field input[type="range"] {
+      padding: 0;
+      border: 0;
+      background: transparent;
+      accent-color: var(--accent);
+    }
+
+    .field textarea {
+      min-height: 200px;
+      font: 11px/1.55 "SFMono-Regular", Menlo, monospace;
+      resize: vertical;
+    }
+
+    .hint {
+      margin: 8px 0 0;
+      color: var(--faint);
+      font-size: 11.5px;
+      line-height: 1.55;
+    }
+
+    .theme-swatches {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .swatch-btn {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 9px 10px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--text);
+      border-radius: 4px;
+      cursor: pointer;
+      text-align: left;
+      font-size: 12px;
+      transition: border-color 140ms ease, background 140ms ease;
+    }
+
+    .swatch-btn:hover {
+      border-color: #555c4e;
+    }
+
+    .swatch-btn.active {
+      border-color: var(--accent);
+      background: var(--panel-2);
+    }
+
+    .swatch-dots {
+      display: flex;
+      gap: 3px;
+      flex-shrink: 0;
+    }
+
+    .swatch-dots i {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      display: block;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .upload-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .action {
+      height: 40px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--text);
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: border-color 140ms ease, background 140ms ease;
+    }
+
+    .action:hover {
+      border-color: #596150;
+      background: var(--panel-2);
+    }
+
+    .action.primary {
+      background: var(--paper);
+      color: var(--ink);
+      border-color: var(--paper);
+      font-weight: 700;
+    }
+
+    .action.primary:hover {
+      background: #fff9ec;
+    }
+
+    .stage {
+      min-width: 0;
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: 1fr auto;
+      background:
+        radial-gradient(circle at 50% 25%, rgba(168, 191, 126, 0.055), transparent 58%),
+        linear-gradient(rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+        var(--bg);
+      background-size: 100% 100%, 28px 28px, 28px 28px, 100% 100%;
+    }
+
+    .preview-area {
+      display: grid;
+      place-items: center;
+      padding: 28px 28px 18px;
+    }
+
+    .frame {
+      width: min(520px, 100%);
+      aspect-ratio: 3 / 4;
+      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(255, 255, 255, 0.06);
+      background: #0b0c0a;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .strip {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 14px 24px 20px;
+      border-top: 1px solid var(--line);
+      background: #0f110e;
+    }
+
+    .page-pill {
+      padding: 7px 13px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--muted);
+      border-radius: 999px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 140ms ease;
+    }
+
+    .page-pill:hover {
+      color: var(--text);
+      border-color: #555c4e;
+    }
+
+    .page-pill.active {
+      background: var(--paper);
+      color: var(--ink);
+      border-color: var(--paper);
+      font-weight: 600;
+    }
+
+    .status-badge {
+      margin-left: auto;
+      font-family: "SFMono-Regular", Menlo, monospace;
+      font-size: 11px;
+      color: var(--faint);
+    }
+
+    body.export-mode {
+      width: 1080px;
+      height: 1440px;
+      overflow: hidden;
+    }
+    body.export-mode .shell { display: block; min-height: 0; }
+    body.export-mode .sidebar,
+    body.export-mode .strip { display: none; }
+    body.export-mode .stage { display: block; min-height: 0; padding: 0; background: none; }
+    body.export-mode .preview-area { display: block; padding: 0; }
+    body.export-mode .frame { width: 1080px; height: 1440px; box-shadow: none; }
+
+    @media (max-width: 920px) {
+      .shell { grid-template-columns: 1fr; }
+      .sidebar { height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+      .stage { min-height: 760px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <aside class="sidebar">
+      <div class="brand-kicker">NO MENU · EDITORIAL STUDIO</div>
+      <h1>城市酒吧特刊海报工具</h1>
+      <p class="intro">面向小红书 3:4 信息流优化：杂志感门店大片封面、本轮亮点与风味光谱页、自动均衡分页酒单与暖棉纸质感。</p>
+
+      <section class="group">
+        <h2 class="group-title">01 · THEME &amp; LAYOUT</h2>
+        <div class="theme-swatches" id="themeSwatches"></div>
+        <div class="grid" style="margin-top:10px">
+          <div class="field" style="margin-top:0">
+            <label>酒单密度</label>
+            <select id="density">
+              <option value="balanced" selected>均衡杂志版（每页 4–5 款）</option>
+              <option value="compact">紧凑精简版（每页 6–7 款）</option>
+            </select>
+          </div>
+          <div class="field" style="margin-top:0">
+            <label>精选图适配</label>
+            <select id="featuredFit">
+              <option value="smart" selected>完整展示（不裁切字标）</option>
+              <option value="cover">铺满裁切（Cover）</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <section class="group">
+        <h2 class="group-title">02 · VENUE INFO</h2>
+        <div class="grid">
+          <div class="field" style="margin-top:0"><label>城市</label><input id="city" value="宁波"></div>
+          <div class="field" style="margin-top:0"><label>城市英文</label><input id="cityEn" value="NINGBO"></div>
+        </div>
+        <div class="grid">
+          <div class="field"><label>酒吧名称</label><input id="bar" value="苔藓 Taproom"></div>
+          <div class="field"><label>当前 Tap 数</label><input id="tapCount" value="13"></div>
+        </div>
+        <div class="field"><label>地址</label><input id="address" value="甬江街道花语江湾88号1-35"></div>
+        <div class="grid">
+          <div class="field"><label>营业时间（选填）</label><input id="hours" value="" placeholder="例如 18:00 - 01:00"></div>
+          <div class="field"><label>期号标签（选填）</label><input id="issueTag" value="CITY GUIDE" placeholder="CITY GUIDE"></div>
+        </div>
+        <div class="field">
+          <label>封面亮点标签（留空则自动从酒单提取酒厂）</label>
+          <input id="coverTags" value="" placeholder="例如：另一半, 玄水屋 × 邪恶双子, 疯熊工业">
+        </div>
+      </section>
+
+      <section class="group">
+        <h2 class="group-title">03 · HERO PHOTO</h2>
+        <div class="field" style="margin-top:0">
+          <label>门店照片 URL</label>
+          <input id="photo" value="https://img.nomenuapp.com/prod/tenants/db927fe3-875c-48ae-9c51-d029a1079742/covers/9b03a2c2-9f15-493d-8e2b-a68f979fdb69.jpg">
+        </div>
+        <div class="upload-row">
+          <label class="action" style="flex:1;display:grid;place-items:center">
+            <input id="photoFile" type="file" accept="image/*" hidden>
+            上传本地门店照
+          </label>
+          <button class="action" id="resetPhoto" type="button" style="padding:0 14px">重置构图</button>
+        </div>
+        <div class="grid">
+          <div class="field">
+            <label>照片缩放 <span class="val" id="photoZoomVal">1.12×</span></label>
+            <input id="photoZoom" type="range" min="1" max="1.8" step="0.02" value="1.12">
+          </div>
+          <div class="field">
+            <label>上下焦点 <span class="val" id="photoFocusYVal">46%</span></label>
+            <input id="photoFocusY" type="range" min="0" max="100" step="1" value="46">
+          </div>
+        </div>
+      </section>
+
+      <section class="group">
+        <h2 class="group-title">04 · TAP LIST DATA</h2>
+        <div class="field" style="margin-top:0">
+          <label>第 2 页精选酒序号（逗号分隔，1 开始，最多 4 款）</label>
+          <input id="featuredPick" value="7, 1, 3, 8" placeholder="留空自动选取前 4 款有图酒款">
+        </div>
+        <div class="field">
+          <label>酒款 JSON（兼容城市上线工具格式）</label>
+          <textarea id="data"></textarea>
+        </div>
+        <button class="action" id="apply" type="button" style="width:100%;margin-top:10px">应用酒单数据</button>
+        <p class="hint">仅使用真实数据渲染；若某款酒缺少图片，将保留整齐排版留白而不会生成假酒标。</p>
+      </section>
+
+      <section class="group">
+        <h2 class="group-title">05 · PREVIEW &amp; EXPORT</h2>
+        <div class="grid">
+          <div class="field" style="margin-top:0"><label>当前页</label><select id="page"></select></div>
+          <div class="field" style="margin-top:0"><label>导出文件名前缀</label><input id="filename" value="no-menu-ningbo-taixian-editorial"></div>
+        </div>
+        <div class="actions">
+          <button class="action primary" id="download" type="button">下载当前页 PNG</button>
+          <button class="action" id="downloadAll" type="button">下载全部页</button>
+        </div>
+      </section>
+    </aside>
+
+    <section class="stage">
+      <div class="preview-area">
+        <div class="frame">
+          <canvas id="canvas" width="1080" height="1440"></canvas>
+        </div>
+      </div>
+      <div class="strip" id="strip"></div>
+    </section>
+  </main>
+
+  <script>
+    if (new URLSearchParams(location.search).get('export') === '1') {
+      document.body.classList.add('export-mode');
+    }
+
+    const THEMES = {
+      moss: {
+        name: '苔藓森绿',
+        swatches: ['#121d17', '#a8bf7e', '#f2ece0'],
+        darkBg: '#101914',
+        darkCard: '#17241d',
+        darkCardBorder: 'rgba(218, 229, 198, 0.16)',
+        darkAccent: '#b8cf8e',
+        darkHighlight: '#e8c47a',
+        darkText: '#f4f0e6',
+        darkMuted: '#9db0a2',
+        paperBg: '#f1ebe0',
+        paperInk: '#171c18',
+        paperBrand: '#1d4033',
+        paperAccent: '#b44d34',
+        paperMuted: '#697068',
+        paperRule: 'rgba(29, 64, 51, 0.16)',
+        paperFrame: 'rgba(29, 64, 51, 0.24)',
+        footerBg: '#13221b',
+        footerText: '#f3eee3',
+        footerMuted: '#9db1a3',
+        footerAccent: '#b8cf8e'
+      },
+      noir: {
+        name: '深夜黑金',
+        swatches: ['#0e0e0d', '#c9a66b', '#f2ece1'],
+        darkBg: '#0d0d0c',
+        darkCard: '#171613',
+        darkCardBorder: 'rgba(201, 166, 107, 0.22)',
+        darkAccent: '#d2b076',
+        darkHighlight: '#e8d09e',
+        darkText: '#f5f1e8',
+        darkMuted: '#a69f92',
+        paperBg: '#f0eae0',
+        paperInk: '#181715',
+        paperBrand: '#26231e',
+        paperAccent: '#9e5332',
+        paperMuted: '#6f6a60',
+        paperRule: 'rgba(38, 35, 30, 0.15)',
+        paperFrame: 'rgba(38, 35, 30, 0.22)',
+        footerBg: '#141311',
+        footerText: '#f5f1e8',
+        footerMuted: '#aba396',
+        footerAccent: '#d2b076'
+      },
+      teal: {
+        name: '港城青灰',
+        swatches: ['#183439', '#d8a679', '#efe9dc'],
+        darkBg: '#162f34',
+        darkCard: '#1e3c42',
+        darkCardBorder: 'rgba(232, 223, 207, 0.17)',
+        darkAccent: '#e2b587',
+        darkHighlight: '#f0d7b5',
+        darkText: '#f4efe5',
+        darkMuted: '#a2b7ba',
+        paperBg: '#efe9dc',
+        paperInk: '#171b1c',
+        paperBrand: '#224a50',
+        paperAccent: '#b84c35',
+        paperMuted: '#657072',
+        paperRule: 'rgba(34, 74, 80, 0.16)',
+        paperFrame: 'rgba(34, 74, 80, 0.24)',
+        footerBg: '#183338',
+        footerText: '#f4efe5',
+        footerMuted: '#a4b9bc',
+        footerAccent: '#e2b587'
+      },
+      terracotta: {
+        name: '焦糖暖陶',
+        swatches: ['#201614', '#d98a5f', '#f4ede2'],
+        darkBg: '#1e1513',
+        darkCard: '#2a1e1b',
+        darkCardBorder: 'rgba(240, 214, 193, 0.16)',
+        darkAccent: '#e29d73',
+        darkHighlight: '#f0c69a',
+        darkText: '#f7f1e8',
+        darkMuted: '#b8a499',
+        paperBg: '#f3ece2',
+        paperInk: '#1e1715',
+        paperBrand: '#4a2920',
+        paperAccent: '#b7482f',
+        paperMuted: '#756660',
+        paperRule: 'rgba(74, 41, 32, 0.15)',
+        paperFrame: 'rgba(74, 41, 32, 0.22)',
+        footerBg: '#231815',
+        footerText: '#f7f1e8',
+        footerMuted: '#bba79c',
+        footerAccent: '#e29d73'
+      }
+    };
+
+    const defaultItems = [
+      { name: '白色秘宝', brewery: '玄水屋 × 邪恶双子', style: '水果酸IPA', abv: '5.5%', status: '在售', servings: [], image: 'https://img.nomenuapp.com/prod/products/e0b29940-4fcc-42ec-b7e6-97e430787c5d/4134f44a-dc46-404c-a424-970f0ee8bb3f.jpg', breweryCountry: '中国' },
+      { name: '呜哇', brewery: '玄水屋', style: '黄色水果酸艾尔', abv: '4.2%', status: '在售', servings: [], image: 'https://img.nomenuapp.com/prod/products/d3898c96-0365-4feb-8850-3ae6b43cffc0/2d41aef8-041a-41a7-9325-11b330a55eb5.jpg', breweryCountry: '中国' },
+      { name: '入滇', brewery: '杯吾酿造 × 信使', style: '滇橄榄木姜子酸拉格', abv: '4%', status: '在售', servings: [], image: 'https://img.nomenuapp.com/prod/tenants/db927fe3-875c-48ae-9c51-d029a1079742/drinks/8b5606d5-0910-4e1c-8f30-0723019e1de3/4c90f54c-a35e-4114-9740-f4c6cab2709d.jpg', breweryCountry: '中国' },
+      { name: '紫苏酸木瓜', brewery: '杯吾酿造', style: '增味古斯', abv: '5%', status: '在售', servings: [], image: 'https://img.nomenuapp.com/prod/tenants/db927fe3-875c-48ae-9c51-d029a1079742/drinks/507e9ad6-3dba-4f3f-8c29-a7e1e006625c/e9f7379f-a204-4044-b011-33cb7e55c3a2.jpg', breweryCountry: '中国' },
+      { name: '初中', brewery: '艾薇儿', style: '西海岸IPA', abv: '7.1%', status: '在售', servings: [], image: 'https://img.nomenuapp.com/prod/products/fdf0dcf1-d926-4691-831f-bab3ee1c618b/193be120-30a5-4f25-99cd-523ff44fa91f.jpg', breweryCountry: '美国' },
+      { name: '卷菊', brewery: '疯熊工业', style: '草本赛松', abv: '5.4%', status: '在售', servings: [], image: 'https://img.nomenuapp.com/prod/products/04ef24a4-5e6d-42cb-a8cb-8199c991e19d/d5986a04-12dd-422a-874e-27db4fb040ea.jpg', breweryCountry: '中国' },
+      { name: '双倍蜜瓜龙白日梦', brewery: '另一半', style: '双倍干投双倍燕麦奶油浑浊IPA', abv: '8.5%', status: '在售', servings: [], image: 'https://img.nomenuapp.com/prod/products/94b264bd-70cd-4cde-9102-79ea12c22437/2b6b36e2-9703-45ae-966b-fafe5c646af6.jpg', breweryCountry: '美国' },
+      { name: '离离-澳洲2026', brewery: '疯熊工业', style: '三倍干投浑浊IPA', abv: '8%', status: '在售', servings: [], image: 'https://img.nomenuapp.com/prod/products/6c2cab69-db85-4fc2-bcf3-2db41bf1a21b/435dd575-15b4-4e64-a28b-72bc29d8e592.jpg', breweryCountry: '中国' },
+      { name: '液体面包', brewery: 'FEVER', style: '慕尼黑深色啤酒', abv: '5.5%', status: '在售', servings: [], image: 'https://img.nomenuapp.com/prod/products/c8b3716d-aa44-4ec9-8b67-531e04fa78e2/fe066467-60c1-4e95-8068-1e5bc6fd1a23.jpg', breweryCountry: '中国' },
+      { name: '清亮', brewery: '艾根伯格', style: '德式小麦', abv: '5%', status: '在售', servings: [], image: 'https://img.nomenuapp.com/prod/products/24f34c2e-3456-4d5b-b4cb-a1bb250c66a0/0fb657a5-898a-418a-ba11-5316b979b726.jpg', breweryCountry: '奥地利' },
+      { name: '法里纳', brewery: '矛盾体', style: '科隆', abv: '5.2%', status: '在售', servings: [], image: 'https://img.nomenuapp.com/prod/products/9d63bf13-d442-4cdb-83c3-aee12906097f/a6892150-1778-4426-9f51-fc0be9248d72.jpg', breweryCountry: '美国' },
+      { name: '和风', brewery: '酸羽酿造', style: '野菌艾尔', abv: '6.7%', status: '在售', servings: [], image: 'https://img.nomenuapp.com/prod/products/b2bf8e44-7dff-4cc3-900a-06dd788c98c7/0a4e69f4-bac9-482a-b429-aa84d0016df2.jpg', breweryCountry: '中国' },
+      { name: '酋长岩', brewery: '远山啤酒', style: '美式IPA', abv: '7.3%', status: '在售', servings: [], image: 'https://img.nomenuapp.com/prod/products/afdb22cf-c612-454a-b1d4-9cedd70a1cc9/a25c5049-f9a0-498d-8811-8f7e3f5e3f88.jpg', breweryCountry: '中国' }
+    ];
+
+    const $ = id => document.getElementById(id);
+    const canvas = $('canvas');
+    const ctx = canvas.getContext('2d');
+    const images = new Map();
+
+    let data = structuredClone(defaultItems);
+    let activeThemeKey = new URLSearchParams(location.search).get('theme') || 'moss';
+    if (!THEMES[activeThemeKey]) activeThemeKey = 'moss';
+    let localPhotoUrl = '';
+
+    const fields = {
+      city: $('city'),
+      cityEn: $('cityEn'),
+      bar: $('bar'),
+      tapCount: $('tapCount'),
+      address: $('address'),
+      hours: $('hours'),
+      issueTag: $('issueTag'),
+      coverTags: $('coverTags'),
+      photo: $('photo'),
+      photoZoom: $('photoZoom'),
+      photoFocusY: $('photoFocusY'),
+      featuredPick: $('featuredPick'),
+      density: $('density'),
+      featuredFit: $('featuredFit'),
+      data: $('data'),
+      page: $('page'),
+      filename: $('filename')
+    };
+
+    fields.data.value = JSON.stringify(data, null, 2);
+
+    // Procedural subtle cotton-paper / film grain tile (generated once)
+    function makeGrainPattern(alpha, dark) {
+      const tile = document.createElement('canvas');
+      tile.width = 160;
+      tile.height = 160;
+      const g = tile.getContext('2d');
+      const imgData = g.createImageData(160, 160);
+      const buf = imgData.data;
+      let seed = dark ? 4219 : 9187;
+      for (let i = 0; i < buf.length; i += 4) {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        const v = (seed >>> 24) & 255;
+        const c = dark ? (v > 128 ? 255 : 0) : (v > 140 ? 255 : 35);
+        buf[i] = c;
+        buf[i + 1] = c;
+        buf[i + 2] = c;
+        buf[i + 3] = Math.floor(alpha * 255 * ((v % 100) / 100));
+      }
+      g.putImageData(imgData, 0, 0);
+      return ctx.createPattern(tile, 'repeat');
+    }
+    const paperGrain = makeGrainPattern(0.055, false);
+    const darkGrain = makeGrainPattern(0.045, true);
+
+    // Typography helpers
+    function font(size, weight = 400, family = 'sans') {
+      if (family === 'mono') {
+        return `${weight} ${size}px "SFMono-Regular","SF Mono",Menlo,Consolas,monospace`;
+      }
+      if (family === 'serif') {
+        return `${weight} ${size}px "Songti SC","STSong","Noto Serif SC","Source Han Serif SC",Georgia,serif`;
+      }
+      return `${weight} ${size}px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",-apple-system,sans-serif`;
+    }
+
+    function drawText(str, x, y, opt = {}) {
+      const {
+        size = 28,
+        weight = 400,
+        color = '#171c18',
+        align = 'left',
+        family = 'sans',
+        baseline = 'top',
+        letterSpacing = 0
+      } = opt;
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.font = font(size, weight, family);
+      ctx.textBaseline = baseline;
+      ctx.textAlign = align;
+      const s = String(str ?? '');
+      if (letterSpacing && align === 'left') {
+        let cx = x;
+        for (const ch of s) {
+          ctx.fillText(ch, cx, y);
+          cx += ctx.measureText(ch).width + letterSpacing;
+        }
+      } else {
+        ctx.fillText(s, x, y);
+      }
+      ctx.restore();
+    }
+
+    function measureTextWidth(str, size, weight = 400, family = 'sans') {
+      ctx.save();
+      ctx.font = font(size, weight, family);
+      const w = ctx.measureText(String(str ?? '')).width;
+      ctx.restore();
+      return w;
+    }
+
+    function fitText(str, x, y, maxW, size, minSize = 16, opt = {}) {
+      let z = size;
+      const s = String(str ?? '');
+      while (measureTextWidth(s, z, opt.weight || 400, opt.family || 'sans') > maxW && z > minSize) {
+        z -= 1.5;
+      }
+      let out = s;
+      if (measureTextWidth(out, z, opt.weight || 400, opt.family || 'sans') > maxW) {
+        while (out.length > 1 && measureTextWidth(out + '…', z, opt.weight || 400, opt.family || 'sans') > maxW) {
+          out = out.slice(0, -1);
+        }
+        out += '…';
+      }
+      drawText(out, x, y, { ...opt, size: z });
+      return z;
+    }
+
+    function roundRectPath(x, y, w, h, r) {
+      const rr = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rr);
+      ctx.arcTo(x + w, y + h, x, y + h, rr);
+      ctx.arcTo(x, y + h, x, y, rr);
+      ctx.arcTo(x, y, x + w, y, rr);
+      ctx.closePath();
+    }
+
+    function fillRoundRect(x, y, w, h, r, fill, stroke = null, lineWidth = 1) {
+      ctx.save();
+      roundRectPath(x, y, w, h, r);
+      if (fill) {
+        ctx.fillStyle = fill;
+        ctx.fill();
+      }
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = lineWidth;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function line(x1, y1, x2, y2, color, width = 1) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawLocationPin(x, y, size, color, holeColor) {
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(x, y + size * 0.56);
+      ctx.bezierCurveTo(x - size * 0.14, y + size * 0.34, x - size * 0.46, y + size * 0.12, x - size * 0.46, y - size * 0.12);
+      ctx.arc(x, y - size * 0.12, size * 0.46, Math.PI, 0);
+      ctx.bezierCurveTo(x + size * 0.46, y + size * 0.12, x + size * 0.14, y + size * 0.34, x, y + size * 0.56);
+      ctx.fill();
+      ctx.fillStyle = holeColor;
+      ctx.beginPath();
+      ctx.arc(x, y - size * 0.12, size * 0.16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawCoverImage(img, x, y, w, h, radius = 0, zoom = 1, focusY = 0.5) {
+      ctx.save();
+      if (radius > 0) {
+        roundRectPath(x, y, w, h, radius);
+      } else {
+        ctx.beginPath();
+        ctx.rect(x, y, w, h);
+      }
+      ctx.clip();
+      const baseScale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+      const scale = baseScale * zoom;
+      const dw = img.naturalWidth * scale;
+      const dh = img.naturalHeight * scale;
+      const dx = x + (w - dw) / 2;
+      const dy = y + (h - dh) * focusY;
+      ctx.drawImage(img, dx, dy, dw, dh);
+      ctx.restore();
+    }
+
+    function drawSmartArt(img, x, y, w, h, radius, matColor, mode = 'smart') {
+      ctx.save();
+      roundRectPath(x, y, w, h, radius);
+      ctx.fillStyle = matColor;
+      ctx.fill();
+      ctx.clip();
+
+      if (mode === 'cover') {
+        const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+        const dw = img.naturalWidth * scale;
+        const dh = img.naturalHeight * scale;
+        ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+      } else {
+        // Soft blurred backdrop fills margins seamlessly while keeping full label crisp & uncropped
+        const coverScale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+        const bw = img.naturalWidth * coverScale * 1.12;
+        const bh = img.naturalHeight * coverScale * 1.12;
+        ctx.save();
+        ctx.filter = 'blur(22px) brightness(0.55) saturate(1.15)';
+        ctx.drawImage(img, x + (w - bw) / 2, y + (h - bh) / 2, bw, bh);
+        ctx.restore();
+
+        const ratio = img.naturalWidth / img.naturalHeight;
+        const padX = ratio > 1.3 ? 18 : 16;
+        const padY = ratio > 1.3 ? 42 : 16;
+        const availW = w - padX * 2;
+        const availH = h - padY * 2;
+        const containScale = Math.min(availW / img.naturalWidth, availH / img.naturalHeight);
+        const dw = img.naturalWidth * containScale;
+        const dh = img.naturalHeight * containScale;
+        const dx = x + (w - dw) / 2;
+        const dy = y + (h - dh) / 2 + (ratio > 1.3 ? 8 : 0);
+
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.42)';
+        ctx.shadowBlur = 18;
+        ctx.shadowOffsetY = 6;
+        roundRectPath(dx, dy, dw, dh, 8);
+        ctx.fillStyle = '#000';
+        ctx.fill();
+        ctx.restore();
+
+        ctx.save();
+        roundRectPath(dx, dy, dw, dh, 8);
+        ctx.clip();
+        ctx.drawImage(img, dx, dy, dw, dh);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    // Data processing helpers
+    function formatAbv(raw) {
+      if (raw == null || raw === '') return '';
+      const s = String(raw).trim();
+      const m = s.match(/(\d+(?:\.\d+)?)/);
+      if (!m) return s;
+      const num = Number(m[1]);
+      if (!Number.isFinite(num)) return s;
+      return `${num.toFixed(1)}%`;
+    }
+
+    function formatServings(item) {
+      return (item.servings || []).map(s => {
+        const size = s.label || s.volume_ml
+          ? `${s.label || ''}${s.label && s.volume_ml ? ' · ' : ''}${s.volume_ml ? `${s.volume_ml}ml` : ''}`
+          : '';
+        const price = s.price != null ? `¥${s.price}` : '';
+        return `${size}${size && price ? ' ' : ''}${price}`.trim();
+      }).filter(Boolean).join('  /  ');
+    }
+
+    function classifyStyle(styleText) {
+      const s = String(styleText || '').toLowerCase();
+      if (/酸|古斯|gose|sour|柏林|兰比克|lambic/.test(s)) {
+        return {
+          key: 'sour',
+          label: '酸啤 / 古斯',
+          pillBg: 'rgba(182, 75, 50, 0.13)',
+          pillBorder: 'rgba(182, 75, 50, 0.28)',
+          pillText: '#9e3b25',
+          barColor: '#d9785f'
+        };
+      }
+      if (/ipa|浑浊|西海岸|neipa|ddh|tdh|酒花/.test(s)) {
+        return {
+          key: 'ipa',
+          label: 'IPA / 酒花',
+          pillBg: 'rgba(196, 134, 38, 0.14)',
+          pillBorder: 'rgba(196, 134, 38, 0.30)',
+          pillText: '#8f5d10',
+          barColor: '#e2a94f'
+        };
+      }
+      if (/赛松|saison|野菌|农舍|farmhouse|wild|布雷特/.test(s)) {
+        return {
+          key: 'wild',
+          label: '赛松 / 野菌',
+          pillBg: 'rgba(54, 114, 79, 0.13)',
+          pillBorder: 'rgba(54, 114, 79, 0.28)',
+          pillText: '#265c3d',
+          barColor: '#8eb87a'
+        };
+      }
+      if (/世涛|stout|波特|porter|深色|黑啤|dunkel|巴伐利亚黑|帝国/.test(s)) {
+        return {
+          key: 'dark',
+          label: '深色 / 世涛',
+          pillBg: 'rgba(84, 59, 44, 0.13)',
+          pillBorder: 'rgba(84, 59, 44, 0.28)',
+          pillText: '#4e3526',
+          barColor: '#9b7760'
+        };
+      }
+      if (/拉格|lager|皮尔森|pils|小麦|wheat|白啤|科隆|kolsch|kölsch|清爽/.test(s)) {
+        return {
+          key: 'crisp',
+          label: '拉格 / 小麦 / 科隆',
+          pillBg: 'rgba(49, 93, 97, 0.13)',
+          pillBorder: 'rgba(49, 93, 97, 0.26)',
+          pillText: '#265357',
+          barColor: '#6ea8ad'
+        };
+      }
+      return {
+        key: 'other',
+        label: '其他精酿',
+        pillBg: 'rgba(95, 96, 89, 0.12)',
+        pillBorder: 'rgba(95, 96, 89, 0.24)',
+        pillText: '#4c4e47',
+        barColor: '#a3a59b'
+      };
+    }
+
+    function getStyleBreakdown() {
+      const counts = new Map();
+      for (const item of data) {
+        const cls = classifyStyle(item.style);
+        const cur = counts.get(cls.key) || { ...cls, count: 0 };
+        cur.count += 1;
+        counts.set(cls.key, cur);
+      }
+      return Array.from(counts.values()).sort((a, b) => b.count - a.count);
+    }
+
+    function getCoverHighlightTags() {
+      const manual = fields.coverTags.value.trim();
+      if (manual) {
+        return manual.split(/[,，、|]/).map(s => s.trim()).filter(Boolean).slice(0, 3);
+      }
+      // Derive 3 distinct, high-interest brewery hooks prioritizing featured picks & collabs
+      const featured = getFeaturedEntries().map(e => e.item);
+      const pool = [...featured, ...data];
+      const chosen = [];
+      const tokensSeen = new Set();
+
+      for (const item of pool) {
+        const b = (item.brewery || '').trim();
+        if (!b) continue;
+        const parts = b.split(/[×xX/]/).map(s => s.trim()).filter(Boolean);
+        if (parts.some(p => tokensSeen.has(p))) continue;
+        chosen.push(b);
+        parts.forEach(p => tokensSeen.add(p));
+        if (chosen.length >= 3) break;
+      }
+      return chosen;
+    }
+
+    function getFeaturedEntries() {
+      const raw = fields.featuredPick.value.trim();
+      const picked = [];
+      if (raw) {
+        const nums = raw.split(/[,，\s]+/).map(n => Number(n) - 1).filter(n => Number.isInteger(n) && n >= 0 && n < data.length);
+        for (const idx of nums) {
+          if (!picked.some(p => p.index === idx)) {
+            picked.push({ index: idx, item: data[idx] });
+          }
+          if (picked.length >= 4) break;
+        }
+      }
+      if (picked.length < 4) {
+        for (let i = 0; i < data.length && picked.length < 4; i++) {
+          if (data[i].featured && !picked.some(p => p.index === i)) {
+            picked.push({ index: i, item: data[i] });
+          }
+        }
+      }
+      if (picked.length < 4) {
+        for (let i = 0; i < data.length && picked.length < 4; i++) {
+          if (data[i].image && !picked.some(p => p.index === i)) {
+            picked.push({ index: i, item: data[i] });
+          }
+        }
+      }
+      if (picked.length < 4) {
+        for (let i = 0; i < data.length && picked.length < 4; i++) {
+          if (!picked.some(p => p.index === i)) {
+            picked.push({ index: i, item: data[i] });
+          }
+        }
+      }
+      return picked.slice(0, 4);
+    }
+
+    // Balanced pagination: e.g., 13 taps -> [5, 4, 4] (balanced) or [7, 6] (compact)
+    function getMenuPageChunks() {
+      if (data.length === 0) return [[]];
+      const maxPerPage = fields.density.value === 'compact' ? 7 : 5;
+      const pages = Math.ceil(data.length / maxPerPage);
+      const base = Math.floor(data.length / pages);
+      const remainder = data.length % pages;
+      const chunks = [];
+      let cursor = 0;
+      for (let p = 0; p < pages; p++) {
+        const count = base + (p < remainder ? 1 : 0);
+        chunks.push({ start: cursor, items: data.slice(cursor, cursor + count) });
+        cursor += count;
+      }
+      return chunks;
+    }
+
+    function pageCount() {
+      return 2 + getMenuPageChunks().length;
+    }
+
+    // Background surfaces
+    function drawDarkSurface(theme) {
+      ctx.fillStyle = theme.darkBg;
+      ctx.fillRect(0, 0, 1080, 1440);
+
+      // Subtle radial glow at top
+      const grad = ctx.createRadialGradient(540, 260, 40, 540, 260, 880);
+      grad.addColorStop(0, 'rgba(255, 255, 255, 0.045)');
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 1080, 1440);
+
+      ctx.fillStyle = darkGrain;
+      ctx.fillRect(0, 0, 1080, 1440);
+    }
+
+    function drawPaperSurface(theme) {
+      ctx.fillStyle = theme.paperBg;
+      ctx.fillRect(0, 0, 1080, 1440);
+
+      // Warm subtle paper vignette
+      const grad = ctx.createRadialGradient(540, 620, 260, 540, 720, 1050);
+      grad.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
+      grad.addColorStop(1, 'rgba(130, 115, 92, 0.09)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 1080, 1440);
+
+      // Tactile cotton paper grain
+      ctx.fillStyle = paperGrain;
+      ctx.fillRect(0, 0, 1080, 1440);
+
+      // Subtle Swiss editorial outer frame
+      ctx.save();
+      ctx.strokeStyle = theme.paperFrame;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(32, 32, 1016, 1376);
+      ctx.restore();
+    }
+
+    // SLIDE 01: Editorial Hero Cover
+    function drawCover() {
+      const theme = THEMES[activeThemeKey];
+      drawDarkSurface(theme);
+
+      const photoUrl = localPhotoUrl || fields.photo.value.trim();
+      const photo = images.get(photoUrl);
+      const zoom = Number(fields.photoZoom.value) || 1.12;
+      const focusY = (Number(fields.photoFocusY.value) || 46) / 100;
+
+      // Full-bleed atmospheric hero photo occupying upper ~78% of canvas
+      if (photo) {
+        drawCoverImage(photo, 0, 0, 1080, 1140, 0, zoom, focusY);
+
+        // Top editorial scrim for crisp masthead & large city legibility
+        const topGrad = ctx.createLinearGradient(0, 0, 0, 380);
+        topGrad.addColorStop(0, 'rgba(10, 14, 11, 0.90)');
+        topGrad.addColorStop(0.55, 'rgba(10, 14, 11, 0.48)');
+        topGrad.addColorStop(1, 'rgba(10, 14, 11, 0)');
+        ctx.fillStyle = topGrad;
+        ctx.fillRect(0, 0, 1080, 380);
+
+        // Bottom sculptural fade into solid theme darkBg
+        const botGrad = ctx.createLinearGradient(0, 610, 0, 1150);
+        botGrad.addColorStop(0, 'rgba(10, 14, 11, 0)');
+        botGrad.addColorStop(0.45, 'rgba(10, 14, 11, 0.72)');
+        botGrad.addColorStop(0.84, theme.darkBg);
+        botGrad.addColorStop(1, theme.darkBg);
+        ctx.fillStyle = botGrad;
+        ctx.fillRect(0, 610, 1080, 540);
+
+        // Subtle grain on top of photo for print cohesion
+        ctx.fillStyle = darkGrain;
+        ctx.fillRect(0, 0, 1080, 1140);
+      }
+
+      // Refined hairline inner editorial frame
+      ctx.save();
+      ctx.strokeStyle = 'rgba(244, 240, 230, 0.16)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(36, 36, 1008, 1368);
+      ctx.restore();
+
+      // Top Masthead Bar
+      const issue = fields.issueTag.value.trim() || 'CITY GUIDE';
+      drawText('NO MENU', 72, 68, { size: 24, weight: 700, color: theme.darkText, family: 'mono', letterSpacing: 2 });
+      drawText(`·  ${issue}`, 226, 70, { size: 19, weight: 500, color: theme.darkAccent, family: 'mono', letterSpacing: 1.5 });
+
+      // Oversized Editorial City Display (high-visibility Xiaohongshu feed anchor)
+      const cityCn = fields.city.value.trim();
+      const cityEn = fields.cityEn.value.trim().toUpperCase();
+      ctx.save();
+      ctx.shadowColor = 'rgba(6, 10, 7, 0.82)';
+      ctx.shadowBlur = 24;
+      ctx.shadowOffsetY = 5;
+      const citySize = fitText(cityCn, 1008, 54, 460, 116, 56, {
+        weight: 700,
+        color: theme.darkText,
+        align: 'right',
+        family: 'serif'
+      });
+      if (cityEn) {
+        drawText(cityEn, 1004, 54 + citySize + 10, {
+          size: 22,
+          weight: 700,
+          color: theme.darkAccent,
+          align: 'right',
+          family: 'mono'
+        });
+      }
+      ctx.restore();
+
+      // Editorial kicker above venue name
+      const titleBaseY = photo ? 892 : 480;
+      const tapVal = fields.tapCount.value.trim() || String(data.length);
+      const kickerText = `${fields.city.value.trim()}精酿  /  LIVE TAP LIST`;
+      ctx.save();
+      ctx.shadowColor = 'rgba(6, 10, 7, 0.75)';
+      ctx.shadowBlur = 16;
+      ctx.shadowOffsetY = 3;
+      drawText(kickerText, 72, titleBaseY - 46, { size: 22, weight: 600, color: theme.darkAccent, family: 'sans' });
+
+      // Hero Venue Title (High-contrast Editorial Serif + Sans fallback)
+      fitText(fields.bar.value.trim(), 70, titleBaseY, 936, 98, 52, {
+        weight: 700,
+        color: theme.darkText,
+        family: 'serif'
+      });
+      ctx.restore();
+
+      // Brewery Highlight Pills (Beer-nerd click hook on Xiaohongshu feed!)
+      const tags = getCoverHighlightTags();
+      const pillY = titleBaseY + 132;
+      let px = 72;
+      tags.forEach(tag => {
+        const label = tag;
+        const tw = measureTextWidth(label, 21, 500, 'sans') + 34;
+        if (px + tw <= 1008) {
+          fillRoundRect(px, pillY, tw, 44, 22, 'rgba(244, 240, 230, 0.08)', theme.darkCardBorder, 1.2);
+          drawText(label, px + 17, pillY + 10, { size: 21, weight: 500, color: theme.darkText });
+          px += tw + 12;
+        }
+      });
+
+      // Clean divider before tight bottom info bar
+      const footerTop = 1218;
+      line(72, footerTop, 1008, footerTop, 'rgba(244, 240, 230, 0.18)', 1.2);
+
+      // Left: Address + optional hours
+      drawLocationPin(84, footerTop + 52, 26, theme.darkAccent, theme.darkBg);
+      fitText(fields.address.value.trim(), 112, footerTop + 36, 610, 28, 20, {
+        weight: 500,
+        color: theme.darkText
+      });
+
+      const subLine = fields.hours.value.trim()
+        ? `${fields.hours.value.trim()}  ·  实时酒单详见后页`
+        : '实时酒单与本轮亮点见后页  →';
+      fitText(subLine, 112, footerTop + 82, 610, 21, 16, {
+        weight: 400,
+        color: theme.darkMuted
+      });
+
+      // Right: Bold structured TAP count badge
+      const badgeW = 224;
+      const badgeH = 92;
+      const badgeX = 1008 - badgeW;
+      const badgeY = footerTop + 26;
+      fillRoundRect(badgeX, badgeY, badgeW, badgeH, 12, theme.darkCard, theme.darkCardBorder, 1.2);
+      drawText(tapVal, badgeX + 26, badgeY + 18, { size: 46, weight: 700, color: theme.darkAccent, family: 'mono' });
+      const numW = measureTextWidth(tapVal, 46, 700, 'mono');
+      drawText('TAPS', badgeX + 26 + numW + 12, badgeY + 24, { size: 17, weight: 700, color: theme.darkText, family: 'mono', letterSpacing: 1 });
+      drawText('当前在售', badgeX + 26 + numW + 12, badgeY + 48, { size: 16, weight: 500, color: theme.darkMuted });
+    }
+
+    // SLIDE 02: Featured Taps & Style Spectrum Spread
+    function drawFeatured() {
+      const theme = THEMES[activeThemeKey];
+      drawDarkSurface(theme);
+
+      // Subtle inner frame
+      ctx.save();
+      ctx.strokeStyle = 'rgba(244, 240, 230, 0.12)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(36, 36, 1008, 1368);
+      ctx.restore();
+
+      // Header bar
+      drawText('NO MENU', 72, 68, { size: 22, weight: 700, color: theme.darkAccent, family: 'mono', letterSpacing: 2 });
+      fitText(`${fields.city.value.trim()} · ${fields.bar.value.trim()}`, 1008, 60, 620, 32, 20, {
+        weight: 700,
+        color: theme.darkText,
+        align: 'right'
+      });
+      line(72, 118, 1008, 118, 'rgba(244, 240, 230, 0.16)', 1.2);
+
+      // Section Heading
+      
+      drawText('亮点 TAP', 70, 178, { size: 54, weight: 700, color: theme.darkText, family: 'serif' });
+
+      const tapVal = fields.tapCount.value.trim() || String(data.length);
+      drawText(`SELECTED 04 / ${String(tapVal).padStart(2, '0')}`, 1008, 204, {
+        size: 19,
+        weight: 600,
+        color: theme.darkMuted,
+        align: 'right',
+        family: 'mono'
+      });
+
+      // 2x2 Framed Gallery Spread
+      const featured = getFeaturedEntries();
+      const cardW = 452;
+      const cardH = 382;
+      const gapX = 32;
+      const gapY = 28;
+      const startX = 72;
+      const startY = 270;
+      const artH = 266;
+      const fitMode = fields.featuredFit.value;
+
+      featured.forEach((entry, i) => {
+        const col = i % 2;
+        const row = Math.floor(i / 2);
+        const cx = startX + col * (cardW + gapX);
+        const cy = startY + row * (cardH + gapY);
+        const item = entry.item;
+
+        // Card container
+        fillRoundRect(cx, cy, cardW, cardH, 16, theme.darkCard, theme.darkCardBorder, 1.2);
+
+        // Artwork frame
+        const artX = cx + 14;
+        const artY = cy + 14;
+        const artW = cardW - 28;
+        const img = images.get(item.image);
+        if (img) {
+          drawSmartArt(img, artX, artY, artW, artH, 10, '#0c110e', fitMode);
+          ctx.save();
+          roundRectPath(artX, artY, artW, artH, 10);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.restore();
+        } else {
+          // No fake artwork; subtle typographic card space only
+          fillRoundRect(artX, artY, artW, artH, 10, 'rgba(255, 255, 255, 0.03)', 'rgba(255, 255, 255, 0.06)', 1);
+        }
+
+        // Tap # & ABV top pills overlay on card corner
+        const tapNo = `#${String(entry.index + 1).padStart(2, '0')}`;
+        fillRoundRect(artX + 12, artY + 12, 62, 30, 15, 'rgba(12, 16, 13, 0.76)', 'rgba(255, 255, 255, 0.16)', 1);
+        drawText(tapNo, artX + 43, artY + 19, { size: 15, weight: 700, color: theme.darkAccent, align: 'center', family: 'mono' });
+
+        const abvText = formatAbv(item.abv);
+        if (abvText) {
+          const abvW = measureTextWidth(abvText, 15, 700, 'mono') + 22;
+          fillRoundRect(artX + artW - abvW - 12, artY + 12, abvW, 30, 15, 'rgba(12, 16, 13, 0.76)', 'rgba(255, 255, 255, 0.16)', 1);
+          drawText(abvText, artX + artW - abvW / 2 - 12, artY + 19, { size: 15, weight: 700, color: theme.darkText, align: 'center', family: 'mono' });
+        }
+
+        // Caption underneath artwork
+        const textY = artY + artH + 16;
+        fitText(`${item.brewery} · ${item.name}`, cx + 18, textY, cardW - 36, 23, 16, {
+          weight: 600,
+          color: theme.darkText
+        });
+        const styleSub = [item.style, item.breweryCountry && item.breweryCountry !== '中国' ? item.breweryCountry : ''].filter(Boolean).join(' · ');
+        fitText(styleSub, cx + 18, textY + 34, cardW - 36, 17, 13, {
+          weight: 400,
+          color: theme.darkMuted
+        });
+      });
+
+      // Bottom Style Spectrum Module (replaces empty dead space with real lineup insights)
+      const specY = 1094;
+      const specH = 210;
+      fillRoundRect(72, specY, 936, specH, 16, theme.darkCard, theme.darkCardBorder, 1.2);
+
+      drawText('STYLE SPECTRUM', 102, specY + 26, { size: 15, weight: 700, color: theme.darkAccent, family: 'mono', letterSpacing: 2 });
+      drawText('当前酒单风味分布', 102, specY + 52, { size: 26, weight: 600, color: theme.darkText });
+      drawText(`共 ${data.length} 款生啤在售`, 978, specY + 56, { size: 18, weight: 500, color: theme.darkMuted, align: 'right' });
+
+      // Segmented proportional bar
+      const breakdown = getStyleBreakdown();
+      const barX = 102;
+      const barY = specY + 102;
+      const barW = 876;
+      const barH = 16;
+      const segGap = 6;
+      const totalGap = Math.max(0, breakdown.length - 1) * segGap;
+      const usableW = barW - totalGap;
+      let curX = barX;
+      breakdown.forEach(group => {
+        const segW = Math.max(24, (group.count / Math.max(1, data.length)) * usableW);
+        fillRoundRect(curX, barY, segW, barH, 8, group.barColor);
+        curX += segW + segGap;
+      });
+
+      // Legend items (wraps cleanly if a bar has many style categories)
+      let lx = 102;
+      let ly = specY + 140;
+      breakdown.slice(0, 6).forEach(group => {
+        const legendText = `${group.label} ×${group.count}`;
+        const tw = measureTextWidth(legendText, 18, 500, 'sans');
+        if (lx + tw + 30 > 980 && lx > 102) {
+          lx = 102;
+          ly += 30;
+        }
+        ctx.save();
+        ctx.fillStyle = group.barColor;
+        ctx.beginPath();
+        ctx.arc(lx + 6, ly + 11, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        drawText(legendText, lx + 20, ly, { size: 18, weight: 500, color: theme.darkText });
+        lx += tw + 40;
+      });
+
+      // Footer note
+      drawText('完整酒单请往后翻页  →', 72, 1344, { size: 20, weight: 500, color: theme.darkMuted });
+      drawText('NO MENU · LIVE TAP LIST', 1008, 1346, { size: 17, weight: 600, color: theme.darkAccent, align: 'right', family: 'mono', letterSpacing: 1.4 });
+    }
+
+    // SLIDE 03+: Craft Beer Menu Cards
+    function drawMenu(menuPageIndex) {
+      const theme = THEMES[activeThemeKey];
+      drawPaperSurface(theme);
+
+      const chunks = getMenuPageChunks();
+      const chunk = chunks[menuPageIndex] || { start: 0, items: [] };
+      const isLastPage = menuPageIndex === chunks.length - 1;
+      const subset = chunk.items;
+      const start = chunk.start;
+      const end = start + subset.length;
+
+      // Top Masthead
+      drawText('NO MENU', 68, 62, { size: 23, weight: 700, color: theme.paperBrand, family: 'mono', letterSpacing: 2 });
+      fitText(`${fields.city.value.trim()} · ${fields.bar.value.trim()}`, 1012, 56, 620, 30, 18, {
+        weight: 700,
+        color: theme.paperBrand,
+        align: 'right'
+      });
+      line(68, 110, 1012, 110, theme.paperBrand, 2);
+
+      // Menu Section Title + Page Indicator
+      drawText('实时酒单', 66, 138, { size: 52, weight: 700, color: theme.paperInk, family: 'serif' });
+
+      const rangeText = subset.length > 0
+        ? `TAPS ${String(start + 1).padStart(2, '0')}–${String(end).padStart(2, '0')}  /  ${String(data.length).padStart(2, '0')}`
+        : `00 TAPS`;
+      drawText(rangeText, 1012, 148, { size: 19, weight: 700, color: theme.paperAccent, align: 'right', family: 'mono', letterSpacing: 1 });
+      
+
+      // Compute balanced row spacing so pages never feel awkwardly empty or cramped
+      const listTop = 236;
+      const footerReserve = isLastPage ? 228 : 104;
+      const availH = 1440 - listTop - footerReserve;
+      const count = Math.max(subset.length, 1);
+      const compactMode = subset.length >= 6;
+      const maxRowH = compactMode ? 174 : (isLastPage ? 236 : 262);
+      const rowH = Math.min(maxRowH, Math.floor(availH / count));
+      const artSize = compactMode ? 96 : 114;
+      const hasAnyImage = subset.some(it => Boolean(it.image && images.get(it.image)));
+
+      subset.forEach((item, i) => {
+        const y = listTop + i * rowH;
+        const centerY = y + rowH / 2;
+
+        // Top subtle hairline between rows
+        if (i > 0) {
+          line(68, y, 1012, y, theme.paperRule, 1.2);
+        }
+
+        // Tap Number + subtle vertical rule
+        const tapNum = String(start + i + 1).padStart(2, '0');
+        drawText(tapNum, 68, centerY - 14, { size: 22, weight: 700, color: theme.paperAccent, family: 'mono' });
+        line(112, centerY - 30, 112, centerY + 30, theme.paperRule, 1.2);
+
+        // Framed Artwork Thumbnail (or clean empty spacing if missing — never fake art!)
+        const artX = 132;
+        const artY = centerY - artSize / 2;
+        const img = images.get(item.image);
+        if (img) {
+          ctx.save();
+          ctx.shadowColor = 'rgba(20, 24, 20, 0.14)';
+          ctx.shadowBlur = 12;
+          ctx.shadowOffsetY = 4;
+          fillRoundRect(artX, artY, artSize, artSize, 10, '#ffffff');
+          ctx.restore();
+
+          drawCoverImage(img, artX, artY, artSize, artSize, 10, 1, 0.5);
+
+          ctx.save();
+          roundRectPath(artX, artY, artSize, artSize, 10);
+          ctx.strokeStyle = 'rgba(23, 28, 24, 0.14)';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Text column X (keeps vertical rhythm consistent across rows with or without images)
+        const textX = hasAnyImage ? artX + artSize + 26 : 134;
+        const abvColW = 112;
+        const textMaxW = 1012 - textX - abvColW;
+
+        const servings = formatServings(item);
+        const blockH = servings ? (compactMode ? 98 : 112) : (compactMode ? 76 : 86);
+        const topY = centerY - blockH / 2;
+
+        // Line 1: Brewery + Origin inline (keeps every row's vertical rhythm identical)
+        const originLabel = item.breweryCountry ? `  ·  ${item.breweryCountry}` : '';
+        const breweryLine = `${item.brewery || ''}${originLabel}`;
+        fitText(breweryLine, textX, topY, textMaxW, compactMode ? 17 : 18, 13, {
+          weight: 600,
+          color: theme.paperMuted
+        });
+
+        // Line 2: Beer Name (strong focus)
+        fitText(item.name || '', textX, topY + (compactMode ? 23 : 26), textMaxW, compactMode ? 28 : 32, 20, {
+          weight: 700,
+          color: theme.paperInk
+        });
+
+        // Line 3: Color-coded Style Pill
+        const styleInfo = classifyStyle(item.style);
+        const pillY = topY + (compactMode ? 60 : 68);
+        const styleText = item.style || '精酿啤酒';
+        const pillFontSize = compactMode ? 15 : 16;
+        const maxPillTextW = textMaxW - 24;
+        let displayStyle = styleText;
+        while (displayStyle.length > 2 && measureTextWidth(displayStyle, pillFontSize, 600, 'sans') > maxPillTextW) {
+          displayStyle = displayStyle.slice(0, -1);
+        }
+        if (displayStyle !== styleText) displayStyle += '…';
+        const pillW = measureTextWidth(displayStyle, pillFontSize, 600, 'sans') + 22;
+        const pillH = compactMode ? 28 : 30;
+
+        fillRoundRect(textX, pillY, pillW, pillH, 6, styleInfo.pillBg, styleInfo.pillBorder, 1);
+        drawText(displayStyle, textX + 11, pillY + (compactMode ? 5 : 6), {
+          size: pillFontSize,
+          weight: 600,
+          color: styleInfo.pillText
+        });
+
+        // Optional Line 4: Real serving price/size if present in data
+        if (servings) {
+          fitText(servings, textX, pillY + pillH + 10, textMaxW + 60, 16, 13, {
+            weight: 600,
+            color: theme.paperBrand,
+            family: 'mono'
+          });
+        }
+
+        // Right Column: Standardized Tabular ABV
+        const abvStr = formatAbv(item.abv);
+        if (abvStr) {
+          drawText(abvStr, 1012, centerY - 14, {
+            size: compactMode ? 22 : 24,
+            weight: 700,
+            color: theme.paperBrand,
+            align: 'right',
+            family: 'mono'
+          });
+          drawText('ABV', 1012, centerY + 14, {
+            size: 12,
+            weight: 600,
+            color: theme.paperMuted,
+            align: 'right',
+            family: 'mono',
+            letterSpacing: 1.2
+          });
+        }
+      });
+
+      // Bottom Footer
+      if (isLastPage) {
+        // Strong editorial closing CTA card on the final slide
+        const cardY = 1218;
+        const cardH = 160;
+        fillRoundRect(68, cardY, 944, cardH, 14, theme.footerBg);
+
+        drawText('NO MENU · 实时酒单', 100, cardY + 26, {
+          size: 16,
+          weight: 700,
+          color: theme.footerAccent,
+          family: 'mono',
+          letterSpacing: 1.8
+        });
+        fitText(`${fields.city.value.trim()} · ${fields.bar.value.trim()}`, 100, cardY + 56, 520, 28, 19, {
+          weight: 700,
+          color: theme.footerText
+        });
+        fitText(
+          `${fields.address.value.trim()}${fields.hours.value.trim() ? '  ·  ' + fields.hours.value.trim() : ''}`,
+          100,
+          cardY + 96,
+          520,
+          17,
+          13,
+          { weight: 400, color: theme.footerMuted }
+        );
+        drawText('酒款可能随酒吧实时更新，到店前建议查看实时酒单', 100, cardY + 124, {
+          size: 15,
+          weight: 400,
+          color: theme.footerMuted
+        });
+
+        // Right search CTA box
+        const ctaW = 332;
+        const ctaH = 92;
+        const ctaX = 980 - ctaW;
+        const ctaY = cardY + 34;
+        fillRoundRect(ctaX, ctaY, ctaW, ctaH, 10, 'rgba(255, 255, 255, 0.06)', 'rgba(255, 255, 255, 0.14)', 1.2);
+        fitText('相关平台搜索：No Menu', ctaX + ctaW / 2, ctaY + 47, ctaW - 28, 20, 15, {
+          weight: 700,
+          color: theme.footerText,
+          align: 'center'
+        });
+      } else {
+        // Subtle editorial running footer on middle menu pages
+        line(68, 1346, 1012, 1346, theme.paperRule, 1.2);
+        drawText('酒款可能随酒吧实时更新', 68, 1364, { size: 17, weight: 500, color: theme.paperMuted });
+        drawText(`下一页继续  (${menuPageIndex + 2}/${chunks.length})  →`, 1012, 1364, {
+          size: 17,
+          weight: 600,
+          color: theme.paperBrand,
+          align: 'right'
+        });
+      }
+    }
+
+    // Theme selector UI
+    function renderThemeSwatches() {
+      const container = $('themeSwatches');
+      container.innerHTML = '';
+      for (const [key, theme] of Object.entries(THEMES)) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `swatch-btn${key === activeThemeKey ? ' active' : ''}`;
+        btn.innerHTML = `<span class="swatch-dots">${theme.swatches.map(c => `<i style="background:${c}"></i>`).join('')}</span><span>${theme.name}</span>`;
+        btn.onclick = () => {
+          activeThemeKey = key;
+          renderThemeSwatches();
+          draw();
+        };
+        container.appendChild(btn);
+      }
+    }
+
+    function getPageLabels() {
+      const chunks = getMenuPageChunks();
+      return [
+        '01 杂志封面',
+        '02 本轮亮点',
+        ...chunks.map((c, i) => `${String(i + 3).padStart(2, '0')} 酒单 ${c.start + 1}–${c.start + c.items.length}`)
+      ];
+    }
+
+    function rebuildPages() {
+      const params = new URLSearchParams(location.search);
+      const requested = params.has('page') ? Number(params.get('page')) : NaN;
+      const total = pageCount();
+      const current = Number.isFinite(requested)
+        ? Math.min(Math.max(requested, 0), total - 1)
+        : Math.min(Number(fields.page.value) || 0, total - 1);
+
+      const labels = getPageLabels();
+      fields.page.innerHTML = '';
+      labels.forEach((label, i) => {
+        const opt = document.createElement('option');
+        opt.value = String(i);
+        opt.textContent = label;
+        fields.page.appendChild(opt);
+      });
+      fields.page.value = String(current);
+      renderStrip(labels, current);
+    }
+
+    function renderStrip(labels, current) {
+      const strip = $('strip');
+      strip.innerHTML = '';
+      labels.forEach((label, i) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `page-pill${i === current ? ' active' : ''}`;
+        btn.textContent = label;
+        btn.onclick = () => {
+          fields.page.value = String(i);
+          draw();
+        };
+        strip.appendChild(btn);
+      });
+      const badge = document.createElement('span');
+      badge.className = 'status-badge';
+      badge.textContent = `1080 × 1440 · ${data.length} TAPS`;
+      strip.appendChild(badge);
+    }
+
+    function draw() {
+      const p = Number(fields.page.value) || 0;
+      ctx.clearRect(0, 0, 1080, 1440);
+      if (p === 0) drawCover();
+      else if (p === 1) drawFeatured();
+      else drawMenu(p - 2);
+
+      // Sync active pill highlight
+      const pills = $('strip').querySelectorAll('.page-pill');
+      pills.forEach((pill, idx) => pill.classList.toggle('active', idx === p));
+    }
+
+    function preload() {
+      document.body.dataset.ready = '0';
+      let pending = 0;
+      const urls = new Set(data.map(item => item.image).filter(Boolean));
+      const heroUrl = localPhotoUrl || fields.photo.value.trim();
+      if (heroUrl) urls.add(heroUrl);
+
+      for (const url of urls) {
+        if (images.has(url)) continue;
+        pending += 1;
+        const img = new Image();
+        if (!url.startsWith('blob:') && !url.startsWith('data:')) {
+          img.crossOrigin = 'anonymous';
+        }
+        const done = () => {
+          pending -= 1;
+          if (pending === 0) document.body.dataset.ready = '1';
+          draw();
+        };
+        img.onload = () => {
+          images.set(url, img);
+          done();
+        };
+        img.onerror = done;
+        img.src = url;
+      }
+      if (pending === 0) {
+        document.body.dataset.ready = '1';
+        draw();
+      }
+    }
+
+    function downloadPage(p) {
+      fields.page.value = String(p);
+      draw();
+      const a = document.createElement('a');
+      a.download = `${fields.filename.value || 'no-menu-taproom'}-${String(p + 1).padStart(2, '0')}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    }
+
+    // Event wiring
+    $('apply').onclick = () => {
+      try {
+        const parsed = JSON.parse(fields.data.value);
+        if (!Array.isArray(parsed)) throw new Error('JSON must be an array');
+        data = parsed;
+        fields.tapCount.value = String(data.length);
+        rebuildPages();
+        preload();
+      } catch {
+        alert('酒款 JSON 格式有误，请检查是否为有效数组');
+      }
+    };
+
+    $('photoFile').onchange = e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (localPhotoUrl) URL.revokeObjectURL(localPhotoUrl);
+      localPhotoUrl = URL.createObjectURL(file);
+      preload();
+    };
+
+    $('resetPhoto').onclick = () => {
+      if (localPhotoUrl) {
+        URL.revokeObjectURL(localPhotoUrl);
+        localPhotoUrl = '';
+      }
+      fields.photoZoom.value = '1.12';
+      fields.photoFocusY.value = '46';
+      $('photoZoomVal').textContent = '1.12×';
+      $('photoFocusYVal').textContent = '46%';
+      preload();
+      draw();
+    };
+
+    fields.photo.onchange = () => {
+      if (localPhotoUrl) {
+        URL.revokeObjectURL(localPhotoUrl);
+        localPhotoUrl = '';
+      }
+      preload();
+    };
+
+    fields.photoZoom.oninput = () => {
+      $('photoZoomVal').textContent = `${Number(fields.photoZoom.value).toFixed(2)}×`;
+      draw();
+    };
+
+    fields.photoFocusY.oninput = () => {
+      $('photoFocusYVal').textContent = `${fields.photoFocusY.value}%`;
+      draw();
+    };
+
+    fields.density.onchange = () => {
+      rebuildPages();
+      draw();
+    };
+
+    fields.featuredFit.onchange = draw;
+    fields.page.onchange = draw;
+
+    for (const key of ['city', 'cityEn', 'bar', 'tapCount', 'address', 'hours', 'issueTag', 'coverTags', 'featuredPick']) {
+      fields[key].oninput = draw;
+    }
+
+    $('download').onclick = () => downloadPage(Number(fields.page.value) || 0);
+    $('downloadAll').onclick = () => {
+      const total = pageCount();
+      for (let i = 0; i < total; i++) {
+        setTimeout(() => downloadPage(i), i * 380);
+      }
+      setTimeout(() => {
+        fields.page.value = '0';
+        draw();
+      }, total * 380 + 300);
+    };
+
+    // Init
+    renderThemeSwatches();
+    rebuildPages();
+    preload();
+  </script>
+</body>
+</html>

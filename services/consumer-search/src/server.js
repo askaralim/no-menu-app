@@ -58,6 +58,7 @@ export function createSearchServer(pool, config, log = value => console.log(JSON
     const started = Date.now()
     const requestId = randomUUID()
     let selectedRoute = 'unknown'
+    let textSearch
     let status = 500
     const origin = request.headers.origin
     const cors = origin && config.corsOrigins.has(origin) ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' } : {}
@@ -131,6 +132,13 @@ export function createSearchServer(pool, config, log = value => console.log(JSON
       const { state, data } = await context(input.city_code)
       const result = search(data, query, offset, limit, { groupKey, styleKey })
       if (result.intent === 'invalid') throw error(400, 'INVALID_QUERY')
+      if (typeof query === 'string' && offset === 0) {
+        textSearch = {
+          query, city_code: data.city.city_code, intent: result.intent,
+          result_count: result.results.length, data_as_of: state.source_as_of,
+          city_item_count: data.items.length,
+        }
+      }
       status = 200
       return json(response, status, {
         requestId,
@@ -143,7 +151,7 @@ export function createSearchServer(pool, config, log = value => console.log(JSON
       status = caught.status ?? 503
       json(response, status, { requestId, error: { code: caught.code ?? 'SEARCH_UNAVAILABLE' } }, cors)
     } finally {
-      log({ event: 'search_request', requestId, route: selectedRoute, status, duration_ms: Date.now() - started })
+      log({ event: 'search_request', requestId, route: selectedRoute, status, duration_ms: Date.now() - started, ...textSearch })
     }
   })
 }

@@ -1,17 +1,26 @@
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { Image, Platform, StyleSheet, Text, View } from 'react-native'
 import ViewShot, { type ViewShotRef } from 'react-native-view-shot'
-import { normalizePosterCapture } from '../../lib/posterCapture'
+
 import type { DraftDrink } from '../../lib/taplistOwnerApi'
-import { PUBLIC_STATUS_LABELS } from '../../lib/taplistTheme'
+import { withOssImageStyle } from '../../lib/ossImageUrl'
 import {
+  POSTER_STATUS_LABELS,
+  posterPalette,
+  posterStatusStyle,
+  type PosterPalette,
+  type PosterTheme,
+} from '../../lib/posterTheme'
+import {
+  abvLabel,
   breweryName,
+  breweryOriginName,
   displayDrinkName,
   drinkShareDescription,
   posterDate,
   posterTapLabel,
-  sharePrices,
-  styleAndAbvValue,
+  sharePriceItems,
+  type SharePriceItem,
 } from '../../lib/tonightShare'
 import { BeerArtworkImage } from './BeerArtworkImage'
 
@@ -19,605 +28,1365 @@ export type TonightSharePosterHandle = {
   capture: () => Promise<string | undefined>
 }
 
-type Props = {
+type CommonProps = {
   barName: string
   drinks: DraftDrink[]
   showPrices: boolean
+  theme: PosterTheme
   qrImageUrl?: string | null
+  generatedDate?: string
+  previewWidth?: number
+}
+
+type ExportProps = CommonProps & {
   onReadyChange?: (ready: boolean) => void
   onQrLoadError?: () => void
 }
 
-const POSTER_WIDTH = 390
-const POSTER_HEIGHT = 520
-const CAPTURE_WIDTH = 1080
-const CAPTURE_HEIGHT = 1440
-const HEADER_HEIGHT = 51
-const FOOTER_HEIGHT = 57
-const LIST_HEIGHT = POSTER_HEIGHT - HEADER_HEIGHT - FOOTER_HEIGHT
-const LIST_PAD_X = 18
-const NUMBER_COL_WIDTH = 40
-const COPY_GAP = 11
-const QR_SIZE = 56
-const SINGLE_ART_SIZE = 258
+const DESIGN_WIDTH = 1080
+const DESIGN_HEIGHT = 1440
+const HEADER_HEIGHT = 126
+const FOOTER_HEIGHT = 148
+const BODY_HEIGHT = DESIGN_HEIGHT - HEADER_HEIGHT - FOOTER_HEIGHT
+const SIDE_PADDING = 36
+const BODY_PAD_TOP = 20
+const BODY_PAD_BOTTOM = 16
+const INNER_BODY_WIDTH = DESIGN_WIDTH - SIDE_PADDING * 2
+const INNER_BODY_HEIGHT = BODY_HEIGHT - BODY_PAD_TOP - BODY_PAD_BOTTOM
+const DEFAULT_PREVIEW_WIDTH = 350
+const EXPORT_SCALE = 0.5
 
-const SANS_FONT = Platform.select({
-  ios: 'PingFangSC-Regular',
-  android: 'sans-serif',
-  default: 'sans-serif',
-})
-const SANS_MEDIUM_FONT = Platform.select({
-  ios: 'PingFangSC-Medium',
-  android: 'sans-serif-medium',
-  default: 'sans-serif',
-})
-const LATIN_DISPLAY_FONT = Platform.select({
-  ios: 'Georgia',
-  android: 'serif',
-  default: 'serif',
-})
+const SANS = Platform.select({ ios: 'PingFangSC-Regular', android: 'sans-serif', default: 'sans-serif' })
+const SANS_MEDIUM = Platform.select({ ios: 'PingFangSC-Medium', android: 'sans-serif-medium', default: 'sans-serif' })
+const SANS_SEMIBOLD = Platform.select({ ios: 'PingFangSC-Semibold', android: 'sans-serif-medium', default: 'sans-serif' })
 
-type TypeScale = {
-  artSize: number
-  number: number
-  numberLH: number
-  brewery: number
-  breweryLH: number
-  name: number
-  nameLH: number
-  nameLines: number
-  meta: number
-  metaLH: number
-  desc: number
-  descLH: number
-  descLines: number
-  prices: number
-  pricesLH: number
+export function TonightSharePreview({
+  barName,
+  drinks,
+  showPrices,
+  theme,
+  qrImageUrl,
+  generatedDate,
+  previewWidth = DEFAULT_PREVIEW_WIDTH,
+}: CommonProps) {
+  const scale = previewWidth / DESIGN_WIDTH
+  const palette = posterPalette(theme)
+  const dateLabel = generatedDate || posterDate()
+
+  return (
+    <View style={[styles.previewFrame, { width: previewWidth }]}>
+      <TonightShareCanvasView
+        barName={barName}
+        drinks={drinks}
+        showPrices={showPrices}
+        palette={palette}
+        qrImageUrl={qrImageUrl}
+        qrFailed={false}
+        dateLabel={dateLabel}
+        scale={scale}
+      />
+    </View>
+  )
 }
 
-const TYPE_BY_COUNT: Record<2 | 3 | 4 | 5, TypeScale> = {
-  2: {
-    artSize: 164,
-    number: 17,
-    numberLH: 22,
-    brewery: 11,
-    breweryLH: 15,
-    name: 16,
-    nameLH: 21,
-    nameLines: 2,
-    meta: 10,
-    metaLH: 14,
-    desc: 9,
-    descLH: 13,
-    descLines: 2,
-    prices: 9,
-    pricesLH: 13,
-  },
-  3: {
-    artSize: 118,
-    number: 16,
-    numberLH: 21,
-    brewery: 10.5,
-    breweryLH: 14,
-    name: 15,
-    nameLH: 19,
-    nameLines: 2,
-    meta: 9.5,
-    metaLH: 13,
-    desc: 8.5,
-    descLH: 12,
-    descLines: 1,
-    prices: 8.5,
-    pricesLH: 12,
-  },
-  4: {
-    artSize: 88,
-    number: 15.5,
-    numberLH: 20,
-    brewery: 9.5,
-    breweryLH: 12.5,
-    name: 13.5,
-    nameLH: 17,
-    nameLines: 1,
-    meta: 8.5,
-    metaLH: 11.5,
-    desc: 0,
-    descLH: 0,
-    descLines: 0,
-    prices: 8,
-    pricesLH: 11,
-  },
-  5: {
-    artSize: 74,
-    number: 15,
-    numberLH: 19,
-    brewery: 9,
-    breweryLH: 12,
-    name: 12.5,
-    nameLH: 16,
-    nameLines: 1,
-    meta: 8,
-    metaLH: 10.5,
-    desc: 0,
-    descLH: 0,
-    descLines: 0,
-    prices: 7.5,
-    pricesLH: 10,
-  },
-}
-
-function typeForCount(count: number): TypeScale {
-  const normalized = Math.min(5, Math.max(2, count)) as 2 | 3 | 4 | 5
-  return TYPE_BY_COUNT[normalized]
-}
-
-export const TonightSharePoster = forwardRef<TonightSharePosterHandle, Props>(
+export const TonightSharePoster = forwardRef<TonightSharePosterHandle, ExportProps>(
   function TonightSharePoster(
-    { barName, drinks, showPrices, qrImageUrl, onReadyChange, onQrLoadError },
+    { barName, drinks, showPrices, theme, qrImageUrl, generatedDate, onReadyChange, onQrLoadError },
     ref,
   ) {
     const shotRef = useRef<ViewShotRef>(null)
-    const loadedIds = useRef(new Set<string>())
-    const drinkIdsRef = useRef(new Set<string>())
-    const [loadedCount, setLoadedCount] = useState(0)
-    const [loadedQrUrl, setLoadedQrUrl] = useState<string | null>(null)
-    const [qrFailed, setQrFailed] = useState(false)
-    const drinkKey = drinks.map((drink) => `${drink.id}:${drink.image_url || ''}`).join('|')
-    const single = drinks.length === 1
-    const rowHeight = LIST_HEIGHT / Math.max(1, drinks.length)
-    const type = typeForCount(drinks.length)
-    const artSize = Math.min(type.artSize, rowHeight - 7)
-    const qrReady = !qrImageUrl || loadedQrUrl === qrImageUrl || qrFailed
-    drinkIdsRef.current = new Set(drinks.map((drink) => drink.id))
+    const settledUrls = useRef(new Set<string>())
+    const [loadTick, setLoadTick] = useState(0)
+    const [qrFailedUrl, setQrFailedUrl] = useState<string | null>(null)
+    const palette = posterPalette(theme)
+    const dateLabel = generatedDate || posterDate()
 
-    useEffect(() => {
-      loadedIds.current = new Set()
+    const requiredArtworkUrls = useMemo(() => {
+      const urls = new Set<string>()
       drinks.forEach((drink) => {
-        if (!drink.image_url?.trim()) loadedIds.current.add(drink.id)
+        const resolved = withOssImageStyle(drink.image_url, 'nm-poster')
+        if (resolved) urls.add(resolved)
       })
-      setLoadedCount(loadedIds.current.size)
-      // drinks is keyed by drinkKey so artwork URL changes also reset readiness.
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [drinkKey])
+      return Array.from(urls)
+    }, [drinks])
+
+    const requiredUrlKey = requiredArtworkUrls.join('|')
+
+    const markUrlSettled = useCallback((url: string) => {
+      if (!url || settledUrls.current.has(url)) return
+      settledUrls.current.add(url)
+      setLoadTick((value) => value + 1)
+    }, [])
 
     useEffect(() => {
-      setQrFailed(false)
-      setLoadedQrUrl(null)
+      const pending = requiredArtworkUrls.filter((url) => !settledUrls.current.has(url))
+      if (!pending.length) return
+      const timer = setTimeout(() => {
+        pending.forEach((url) => settledUrls.current.add(url))
+        setLoadTick((value) => value + 1)
+      }, 6500)
+      return () => clearTimeout(timer)
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [requiredUrlKey])
+
+    useEffect(() => {
+      if (!qrImageUrl) return
+      if (settledUrls.current.has(qrImageUrl)) return
+      const timer = setTimeout(() => {
+        settledUrls.current.add(qrImageUrl)
+        setLoadTick((value) => value + 1)
+      }, 6500)
+      return () => clearTimeout(timer)
     }, [qrImageUrl])
 
     useEffect(() => {
-      onReadyChange?.(drinks.length > 0 && loadedCount >= drinks.length && qrReady)
-    }, [drinks.length, loadedCount, onReadyChange, qrReady])
-
-    const markLoaded = (id: string) => {
-      if (!drinkIdsRef.current.has(id) || loadedIds.current.has(id)) return
-      loadedIds.current.add(id)
-      setLoadedCount(loadedIds.current.size)
-    }
+      const artworksReady = requiredArtworkUrls.every((url) => settledUrls.current.has(url))
+      const qrReady = !qrImageUrl || settledUrls.current.has(qrImageUrl)
+      onReadyChange?.(drinks.length > 0 && artworksReady && qrReady)
+    }, [drinks.length, loadTick, onReadyChange, qrImageUrl, requiredArtworkUrls])
 
     useImperativeHandle(ref, () => ({
       capture: async () => {
         const uri = await shotRef.current?.capture?.()
-        if (!uri) return undefined
-        return normalizePosterCapture(uri, CAPTURE_WIDTH, CAPTURE_HEIGHT, 'png')
+        return uri ?? undefined
       },
     }))
 
-    const rows = useMemo(
-      () =>
-        drinks.map((drink, index) => ({
-          drink,
-          index,
-          description: drinkShareDescription(drink),
-          prices: sharePrices(drink, showPrices),
-        })),
-      [drinks, showPrices],
-    )
-    const singleNameLines =
-      rows[0] && displayDrinkName(rows[0].drink).length > 18 ? 2 : 1
-
     return (
-      <ViewShot
-        ref={shotRef}
-        options={{
-          format: 'png',
-          quality: 1,
-          width: CAPTURE_WIDTH,
-          height: CAPTURE_HEIGHT,
-        }}
-      >
-        <View collapsable={false} style={styles.poster}>
-          <View style={styles.header}>
-            <Text
-              style={styles.barName}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.68}
-            >
-              {barName}
-            </Text>
-            <View style={styles.headerMeta}>
-              <Text style={styles.date}>{posterDate()}</Text>
-              <Text style={styles.heading}>今晚上新</Text>
-            </View>
-            <View style={styles.headerRule} />
-          </View>
-
-          <View style={styles.list}>
-            {single && rows[0] ? (
-              <View style={styles.singleBody}>
-                <View style={styles.singleHero}>
-                  <View style={styles.singleNumberColumn}>
-                    <Text style={styles.singleNumber} numberOfLines={1}>
-                      {posterTapLabel(rows[0].drink, 0)}
-                    </Text>
-                  </View>
-                  <View collapsable={false} style={styles.singleArtFrame}>
-                    <BeerArtworkImage
-                      imageUrl={rows[0].drink.image_url}
-                      ossStyle="nm-poster"
-                      style={styles.singleArt}
-                      resizeMode="cover"
-                      onLoadEnd={() => markLoaded(rows[0].drink.id)}
-                    />
-                  </View>
-                </View>
-                <View style={styles.singleInfo}>
-                  <Text style={styles.singleBrewery} numberOfLines={1}>
-                    {breweryName(rows[0].drink)}
-                  </Text>
-                  <Text style={styles.singleName} numberOfLines={2}>
-                    {displayDrinkName(rows[0].drink)}
-                  </Text>
-                  {rows[0].drink.public_status !== 'available' ? (
-                    <Text style={[styles.singleStatus, { color: STATUS_TEXT_COLORS[rows[0].drink.public_status] }]}>
-                      {PUBLIC_STATUS_LABELS[rows[0].drink.public_status]}
-                    </Text>
-                  ) : null}
-                  <Text style={styles.singleMeta} numberOfLines={1}>
-                    {styleAndAbvValue(rows[0].drink) || ' '}
-                  </Text>
-                  {rows[0].description ? (
-                    <>
-                      <View style={styles.singleCopyRule} />
-                      <Text
-                        style={styles.singleDescription}
-                        numberOfLines={singleNameLines === 2 ? 2 : 3}
-                      >
-                        {rows[0].description}
-                      </Text>
-                    </>
-                  ) : null}
-                  {rows[0].prices.length ? (
-                    <Text style={styles.singlePrices} numberOfLines={2}>
-                      {rows[0].prices.join(' / ')}
-                    </Text>
-                  ) : null}
-                </View>
-              </View>
-            ) : (
-              rows.map(({ drink, index, description, prices }) => (
-                <View
-                  key={drink.id}
-                  style={[
-                    styles.row,
-                    index < rows.length - 1 && styles.rowDivider,
-                    { height: rowHeight },
-                  ]}
-                >
-                  <View style={styles.numberColumn}>
-                    <Text
-                      style={[styles.number, { fontSize: type.number, lineHeight: type.numberLH }]}
-                      numberOfLines={1}
-                    >
-                      {posterTapLabel(drink, index)}
-                    </Text>
-                  </View>
-                  <View
-                    collapsable={false}
-                    style={[
-                      styles.artworkFrame,
-                      { width: artSize, height: artSize },
-                    ]}
-                  >
-                    <BeerArtworkImage
-                      imageUrl={drink.image_url}
-                      ossStyle="nm-poster"
-                      style={{ width: artSize, height: artSize }}
-                      resizeMode="cover"
-                      onLoadEnd={() => markLoaded(drink.id)}
-                    />
-                  </View>
-                  <View style={[styles.copy, { minHeight: artSize }]}>
-                    <Text
-                      style={[styles.brewery, { fontSize: type.brewery, lineHeight: type.breweryLH }]}
-                      numberOfLines={1}
-                    >
-                      {breweryName(drink)}
-                    </Text>
-                    <View style={styles.nameRow}>
-                      <Text
-                        style={[styles.drinkName, { fontSize: type.name, lineHeight: type.nameLH }]}
-                        numberOfLines={type.nameLines}
-                        adjustsFontSizeToFit={type.nameLines === 1}
-                        minimumFontScale={0.68}
-                      >
-                        {displayDrinkName(drink)}
-                      </Text>
-                      {drink.public_status !== 'available' ? (
-                        <Text style={[
-                          styles.status,
-                          {
-                            color: STATUS_TEXT_COLORS[drink.public_status],
-                            fontSize: Math.max(7, type.meta - 1),
-                            lineHeight: Math.max(10, type.metaLH - 1),
-                          },
-                        ]}>
-                          {PUBLIC_STATUS_LABELS[drink.public_status]}
-                        </Text>
-                      ) : null}
-                    </View>
-                    <Text
-                      style={[styles.meta, { fontSize: type.meta, lineHeight: type.metaLH }]}
-                      numberOfLines={1}
-                    >
-                      {styleAndAbvValue(drink) || ' '}
-                    </Text>
-                    {description && type.descLines > 0 ? (
-                      <Text
-                        style={[
-                          styles.description,
-                          { fontSize: type.desc, lineHeight: type.descLH },
-                        ]}
-                        numberOfLines={type.descLines}
-                      >
-                        {description}
-                      </Text>
-                    ) : null}
-                    {prices.length ? (
-                      <Text
-                        style={[
-                          styles.prices,
-                          { fontSize: type.prices, lineHeight: type.pricesLH },
-                        ]}
-                        numberOfLines={2}
-                      >
-                        {prices.join(' / ')}
-                      </Text>
-                    ) : null}
-                  </View>
-                </View>
-              ))
-            )}
-          </View>
-
-          <View style={styles.footer}>
-            <View style={[styles.footerRule, !qrImageUrl && styles.footerRuleWithoutQr]} />
-            <Text style={styles.footerText}>No Menu</Text>
-            {qrImageUrl && !qrFailed ? (
-              <View style={styles.qrFrame}>
-                <Image
-                  source={{ uri: qrImageUrl }}
-                  style={styles.qrImage}
-                  resizeMode="contain"
-                  onLoad={() => setLoadedQrUrl(qrImageUrl)}
-                  onError={() => {
-                    setQrFailed(true)
-                    onQrLoadError?.()
-                  }}
-                />
-              </View>
-            ) : null}
-          </View>
-        </View>
-      </ViewShot>
+      <View pointerEvents="none" style={styles.offscreenHost}>
+        <ViewShot
+          ref={shotRef}
+          options={{
+            format: 'png',
+            quality: 1,
+          }}
+        >
+          <TonightShareCanvasView
+            barName={barName}
+            drinks={drinks}
+            showPrices={showPrices}
+            palette={palette}
+            qrImageUrl={qrImageUrl}
+            qrFailed={Boolean(qrImageUrl && qrFailedUrl === qrImageUrl)}
+            dateLabel={dateLabel}
+            scale={EXPORT_SCALE}
+            onArtworkSettled={markUrlSettled}
+            onQrLoad={() => {
+              if (qrImageUrl) markUrlSettled(qrImageUrl)
+            }}
+            onQrLoadError={() => {
+              if (qrImageUrl) {
+                setQrFailedUrl(qrImageUrl)
+                markUrlSettled(qrImageUrl)
+              }
+              onQrLoadError?.()
+            }}
+          />
+        </ViewShot>
+      </View>
     )
   },
 )
 
-const PAPER = '#FFFFFF'
-const INK = '#171512'
-const ACCENT = '#8A641F'
-const RELEASE_RED = '#B94A31'
-const RULE = '#DDDAD4'
-const FOOTER_GRAY = '#89857E'
-const FRAME_RULE = 'rgba(119,115,107,0.58)'
-const STATUS_TEXT_COLORS: Record<DraftDrink['public_status'], string> = {
-  new: ACCENT,
-  available: FOOTER_GRAY,
-  low: '#A26A38',
-  sold_out: FOOTER_GRAY,
-  coming_soon: '#5C7188',
+function TonightShareCanvasView({
+  barName,
+  drinks,
+  showPrices,
+  palette,
+  qrImageUrl,
+  qrFailed,
+  dateLabel,
+  scale,
+  onArtworkSettled,
+  onQrLoad,
+  onQrLoadError,
+}: {
+  barName: string
+  drinks: DraftDrink[]
+  showPrices: boolean
+  palette: PosterPalette
+  qrImageUrl?: string | null
+  qrFailed: boolean
+  dateLabel: string
+  scale: number
+  onArtworkSettled?: (url: string) => void
+  onQrLoad?: () => void
+  onQrLoadError?: () => void
+}) {
+  const count = drinks.length
+  const anyFourHasDesc = count === 4 && drinks.some((drink) => Boolean(drinkShareDescription(drink)))
+
+  return (
+    <View
+      collapsable={false}
+      style={{
+        width: DESIGN_WIDTH * scale,
+        height: DESIGN_HEIGHT * scale,
+        backgroundColor: palette.background,
+        overflow: 'hidden',
+      }}
+    >
+      {/* Header */}
+      <View
+        style={{
+          height: HEADER_HEIGHT * scale,
+          paddingHorizontal: SIDE_PADDING * scale,
+          paddingTop: 28 * scale,
+          paddingBottom: 18 * scale,
+          justifyContent: 'flex-end',
+        }}
+      >
+        <View style={styles.headerRow}>
+          <Text
+            style={[
+              styles.barName,
+              {
+                color: palette.text,
+                fontSize: 54 * scale,
+                lineHeight: 62 * scale,
+                paddingRight: 20 * scale,
+              },
+            ]}
+            numberOfLines={1}
+            ellipsizeMode="tail"
+          >
+            {barName}
+          </Text>
+          <View style={[styles.headerMeta, { gap: 16 * scale, paddingBottom: 6 * scale }]}>
+            <Text
+              style={[
+                styles.headerDate,
+                { color: palette.muted, fontSize: 23 * scale, lineHeight: 29 * scale },
+              ]}
+            >
+              {dateLabel}
+            </Text>
+            <Text
+              style={[
+                styles.releaseHeading,
+                { color: palette.releaseAccent, fontSize: 30 * scale, lineHeight: 36 * scale },
+              ]}
+            >
+              今晚上新
+            </Text>
+          </View>
+        </View>
+        <View
+          style={{
+            position: 'absolute',
+            left: SIDE_PADDING * scale,
+            right: SIDE_PADDING * scale,
+            bottom: 0,
+            height: Math.max(1, 1.5 * scale),
+            backgroundColor: palette.hairline,
+          }}
+        />
+      </View>
+
+      {/* Body */}
+      <View
+        style={{
+          height: BODY_HEIGHT * scale,
+          paddingHorizontal: SIDE_PADDING * scale,
+          paddingTop: BODY_PAD_TOP * scale,
+          paddingBottom: BODY_PAD_BOTTOM * scale,
+        }}
+      >
+        {count === 1 && drinks[0] ? (
+          <SingleFeatureCard
+            drink={drinks[0]}
+            showPrices={showPrices}
+            palette={palette}
+            scale={scale}
+            onArtworkSettled={onArtworkSettled}
+          />
+        ) : count === 4 ? (
+          <View style={{ flex: 1, gap: 20 * scale }}>
+            {[0, 2].map((rowStart) => (
+              <View key={rowStart} style={{ flexDirection: 'row', gap: 20 * scale }}>
+                {drinks.slice(rowStart, rowStart + 2).map((drink, offset) => (
+                  <GridFourCard
+                    key={drink.id}
+                    drink={drink}
+                    index={rowStart + offset}
+                    cardWidth={(INNER_BODY_WIDTH - 20) / 2}
+                    cardHeight={(INNER_BODY_HEIGHT - 20) / 2}
+                    anyHasDesc={anyFourHasDesc}
+                    showPrices={showPrices}
+                    palette={palette}
+                    scale={scale}
+                    onArtworkSettled={onArtworkSettled}
+                  />
+                ))}
+              </View>
+            ))}
+          </View>
+        ) : count === 5 ? (
+          <View style={{ flex: 1, gap: 15 * scale }}>
+            {drinks.map((drink, index) => (
+              <CompactFiveCard
+                key={drink.id}
+                drink={drink}
+                index={index}
+                cardHeight={(INNER_BODY_HEIGHT - 15 * 4) / 5}
+                showPrices={showPrices}
+                palette={palette}
+                scale={scale}
+                onArtworkSettled={onArtworkSettled}
+              />
+            ))}
+          </View>
+        ) : (
+          <View style={{ flex: 1, gap: (count === 2 ? 22 : 19) * scale }}>
+            {drinks.map((drink, index) => (
+              <BalancedRowCard
+                key={drink.id}
+                drink={drink}
+                index={index}
+                variant={count === 2 ? 2 : 3}
+                cardHeight={
+                  count === 2
+                    ? (INNER_BODY_HEIGHT - 22) / 2
+                    : (INNER_BODY_HEIGHT - 19 * 2) / 3
+                }
+                showPrices={showPrices}
+                palette={palette}
+                scale={scale}
+                onArtworkSettled={onArtworkSettled}
+              />
+            ))}
+          </View>
+        )}
+      </View>
+
+      {/* Footer (no top hairline) */}
+      <View
+        style={{
+          height: FOOTER_HEIGHT * scale,
+          paddingHorizontal: SIDE_PADDING * scale,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 * scale }}>
+          <Text
+            style={[
+              styles.footerBrand,
+              { color: palette.text, fontSize: 28 * scale, lineHeight: 34 * scale },
+            ]}
+          >
+            No Menu
+          </Text>
+          <Text
+            style={[
+              styles.footerMeta,
+              { color: palette.faint, fontSize: 22 * scale, lineHeight: 28 * scale },
+            ]}
+          >
+            · {dateLabel}
+          </Text>
+        </View>
+        {qrImageUrl && !qrFailed ? (
+          <View
+            style={{
+              width: 128 * scale,
+              height: 128 * scale,
+              borderRadius: 12 * scale,
+              padding: 8 * scale,
+              backgroundColor: '#FFFFFF',
+              borderWidth: palette.dark ? 0 : Math.max(1, scale),
+              borderColor: palette.qrFrameBorder,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Image
+              source={{ uri: qrImageUrl }}
+              resizeMode="contain"
+              style={{ width: '100%', height: '100%' }}
+              onLoad={onQrLoad}
+              onError={onQrLoadError}
+            />
+          </View>
+        ) : null}
+      </View>
+    </View>
+  )
+}
+
+function CornerStatusTag({
+  drink,
+  palette,
+  scale,
+  top,
+  right,
+  fontSize,
+  padH,
+  padV,
+  radius,
+}: {
+  drink: DraftDrink
+  palette: PosterPalette
+  scale: number
+  top: number
+  right: number
+  fontSize: number
+  padH: number
+  padV: number
+  radius: number
+}) {
+  const statusText = drink.public_status === 'available' ? '' : POSTER_STATUS_LABELS[drink.public_status]
+  if (!statusText) return null
+  const statusColors = posterStatusStyle(drink.public_status, palette)
+
+  return (
+    <View
+      style={{
+        position: 'absolute',
+        top: top * scale,
+        right: right * scale,
+        paddingHorizontal: padH * scale,
+        paddingVertical: padV * scale,
+        borderRadius: radius * scale,
+        borderWidth: Math.max(1, scale),
+        borderColor: statusColors.border,
+        backgroundColor: statusColors.bg,
+      }}
+    >
+      <Text
+        style={[
+          styles.statusText,
+          {
+            color: statusColors.text,
+            fontSize: fontSize * scale,
+            lineHeight: (fontSize + 4) * scale,
+          },
+        ]}
+      >
+        {statusText}
+      </Text>
+    </View>
+  )
+}
+
+function ArtworkWithTap({
+  imageUrl,
+  tapLabel,
+  size,
+  radius,
+  badgeFont,
+  badgeHeight,
+  badgeInset,
+  palette,
+  scale,
+  onArtworkSettled,
+}: {
+  imageUrl: string | null
+  tapLabel: string
+  size: number
+  radius: number
+  badgeFont: number
+  badgeHeight: number
+  badgeInset: number
+  palette: PosterPalette
+  scale: number
+  onArtworkSettled?: (url: string) => void
+}) {
+  const sourceUrl = withOssImageStyle(imageUrl, 'nm-poster')
+  return (
+    <View
+      collapsable={false}
+      style={{
+        width: size * scale,
+        height: size * scale,
+        borderRadius: radius * scale,
+        overflow: 'hidden',
+        backgroundColor: palette.artworkPlaceholder,
+        borderWidth: Math.max(1, 1.3 * scale),
+        borderColor: palette.artworkBorder,
+        flexShrink: 0,
+      }}
+    >
+      <BeerArtworkImage
+        imageUrl={imageUrl}
+        ossStyle="nm-poster"
+        style={{ width: '100%', height: '100%' }}
+        resizeMode="cover"
+        onLoadEnd={() => {
+          if (sourceUrl) onArtworkSettled?.(sourceUrl)
+        }}
+      />
+      <View
+        style={{
+          position: 'absolute',
+          left: badgeInset * scale,
+          top: badgeInset * scale,
+          minWidth: badgeHeight * 1.16 * scale,
+          height: badgeHeight * scale,
+          paddingHorizontal: badgeHeight * 0.25 * scale,
+          borderRadius: badgeHeight * 0.24 * scale,
+          backgroundColor: palette.badgeBg,
+          borderWidth: Math.max(1, 1.2 * scale),
+          borderColor: palette.badgeBorder,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Text
+          style={{
+            color: palette.badgeText,
+            fontFamily: SANS_SEMIBOLD,
+            fontSize: badgeFont * scale,
+            lineHeight: badgeFont * 1.15 * scale,
+            fontVariant: ['tabular-nums'],
+          }}
+        >
+          {tapLabel}
+        </Text>
+      </View>
+    </View>
+  )
+}
+
+function PriceBlock({
+  items,
+  palette,
+  scale,
+  stackedSingle,
+  detailFont,
+  priceFont,
+  multiDetailFont,
+  multiPriceFont,
+}: {
+  items: SharePriceItem[]
+  palette: PosterPalette
+  scale: number
+  stackedSingle: boolean
+  detailFont: number
+  priceFont: number
+  multiDetailFont: number
+  multiPriceFont: number
+}) {
+  if (!items.length) return null
+
+  if (items.length === 1) {
+    const item = items[0]
+    if (stackedSingle) {
+      return (
+        <View style={{ alignItems: 'flex-end', gap: 3 * scale }}>
+          {item.detail ? (
+            <Text
+              style={[
+                styles.priceDetail,
+                {
+                  color: palette.muted,
+                  fontSize: detailFont * scale,
+                  lineHeight: (detailFont + 6) * scale,
+                },
+              ]}
+              numberOfLines={1}
+            >
+              {item.detail}
+            </Text>
+          ) : null}
+          <Text
+            style={[
+              styles.priceHero,
+              {
+                color: palette.price,
+                fontSize: priceFont * scale,
+                lineHeight: (priceFont + 4) * scale,
+              },
+            ]}
+            numberOfLines={1}
+          >
+            {item.price}
+          </Text>
+        </View>
+      )
+    }
+
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'flex-end', gap: 10 * scale }}>
+        {item.detail ? (
+          <Text
+            style={[
+              styles.priceDetail,
+              {
+                color: palette.muted,
+                fontSize: detailFont * scale,
+                lineHeight: (detailFont + 6) * scale,
+              },
+            ]}
+            numberOfLines={1}
+          >
+            {item.detail}
+          </Text>
+        ) : null}
+        <Text
+          style={[
+            styles.priceHero,
+            {
+              color: palette.price,
+              fontSize: priceFont * scale,
+              lineHeight: (priceFont + 4) * scale,
+            },
+          ]}
+          numberOfLines={1}
+        >
+          {item.price}
+        </Text>
+      </View>
+    )
+  }
+
+  return (
+    <View style={{ alignItems: 'flex-end', gap: 4 * scale }}>
+      {items.slice(0, 2).map((item, idx) => (
+        <View key={`${item.detail}-${item.price}-${idx}`} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 * scale }}>
+          {item.detail ? (
+            <Text
+              style={[
+                styles.priceDetail,
+                {
+                  color: palette.muted,
+                  fontSize: multiDetailFont * scale,
+                  lineHeight: (multiDetailFont + 6) * scale,
+                },
+              ]}
+              numberOfLines={1}
+            >
+              {item.detail}
+            </Text>
+          ) : null}
+          <Text
+            style={[
+              styles.priceHero,
+              {
+                color: palette.price,
+                fontSize: multiPriceFont * scale,
+                lineHeight: (multiPriceFont + 4) * scale,
+              },
+            ]}
+            numberOfLines={1}
+          >
+            {item.price}
+          </Text>
+        </View>
+      ))}
+    </View>
+  )
+}
+
+function SingleFeatureCard({
+  drink,
+  showPrices,
+  palette,
+  scale,
+  onArtworkSettled,
+}: {
+  drink: DraftDrink
+  showPrices: boolean
+  palette: PosterPalette
+  scale: number
+  onArtworkSettled?: (url: string) => void
+}) {
+  const tapLabel = posterTapLabel(drink, 0)
+  const styleText = drink.profile.beer_style?.trim() || ''
+  const breweryText = breweryOriginName(drink, breweryName(drink))
+  const abvText = abvLabel(drink)
+  const description = drinkShareDescription(drink)
+  const prices = sharePriceItems(drink, showPrices)
+  const artSize = description ? 560 : 650
+
+  return (
+    <View
+      style={{
+        flex: 1,
+        borderRadius: 24 * scale,
+        borderWidth: Math.max(1, 1.5 * scale),
+        borderColor: palette.cardBorder,
+        backgroundColor: palette.card,
+        paddingHorizontal: 48 * scale,
+        paddingTop: 44 * scale,
+        paddingBottom: 40 * scale,
+        justifyContent: 'space-between',
+      }}
+    >
+      <CornerStatusTag
+        drink={drink}
+        palette={palette}
+        scale={scale}
+        top={32}
+        right={32}
+        fontSize={24}
+        padH={18}
+        padV={7}
+        radius={10}
+      />
+
+      <View style={{ alignItems: 'center' }}>
+        <ArtworkWithTap
+          imageUrl={drink.image_url}
+          tapLabel={tapLabel}
+          size={artSize}
+          radius={22}
+          badgeFont={28}
+          badgeHeight={52}
+          badgeInset={18}
+          palette={palette}
+          scale={scale}
+          onArtworkSettled={onArtworkSettled}
+        />
+      </View>
+
+      <View style={{ flex: 1, marginTop: 34 * scale, justifyContent: 'space-between' }}>
+        <View>
+          <Text
+            style={[
+              styles.drinkName,
+              {
+                color: palette.text,
+                fontSize: 56 * scale,
+                lineHeight: 66 * scale,
+              },
+            ]}
+            numberOfLines={2}
+            ellipsizeMode="tail"
+          >
+            {displayDrinkName(drink)}
+          </Text>
+
+          {styleText ? (
+            <Text
+              style={[
+                styles.drinkStyle,
+                { color: palette.style, fontSize: 34 * scale, lineHeight: 42 * scale, marginTop: 10 * scale },
+              ]}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
+              {styleText}
+            </Text>
+          ) : null}
+
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: 16 * scale, marginTop: 10 * scale }}>
+            {breweryText ? (
+              <Text
+                style={[styles.brewery, { color: palette.muted, fontSize: 28 * scale, lineHeight: 36 * scale }]}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+              >
+                {breweryText}
+              </Text>
+            ) : null}
+            {abvText ? (
+              <Text
+                style={[styles.abv, { color: palette.faint, fontSize: 26 * scale, lineHeight: 34 * scale }]}
+                numberOfLines={1}
+              >
+                {abvText}
+              </Text>
+            ) : null}
+          </View>
+
+          {description ? (
+            <>
+              <View
+                style={{
+                  height: Math.max(1, 1.5 * scale),
+                  backgroundColor: palette.hairline,
+                  marginVertical: 18 * scale,
+                }}
+              />
+              <Text
+                style={[
+                  styles.description,
+                  { color: palette.description, fontSize: 26 * scale, lineHeight: 38 * scale },
+                ]}
+                numberOfLines={prices.length ? 5 : 6}
+                ellipsizeMode="tail"
+              >
+                {description}
+              </Text>
+            </>
+          ) : null}
+        </View>
+
+        {prices.length ? (
+          <View style={{ alignItems: 'flex-end', marginTop: 16 * scale }}>
+            <PriceBlock
+              items={prices}
+              palette={palette}
+              scale={scale}
+              stackedSingle={false}
+              detailFont={26}
+              priceFont={48}
+              multiDetailFont={24}
+              multiPriceFont={32}
+            />
+          </View>
+        ) : null}
+      </View>
+    </View>
+  )
+}
+
+function BalancedRowCard({
+  drink,
+  index,
+  variant,
+  cardHeight,
+  showPrices,
+  palette,
+  scale,
+  onArtworkSettled,
+}: {
+  drink: DraftDrink
+  index: number
+  variant: 2 | 3
+  cardHeight: number
+  showPrices: boolean
+  palette: PosterPalette
+  scale: number
+  onArtworkSettled?: (url: string) => void
+}) {
+  const isTwo = variant === 2
+  const padX = isTwo ? 30 : 26
+  const padY = isTwo ? 30 : 24
+  const artSize = Math.min(isTwo ? 468 : 316, cardHeight - padY * 2)
+  const artGap = isTwo ? 30 : 26
+  const tapLabel = posterTapLabel(drink, index)
+  const hasStatus = drink.public_status !== 'available' && Boolean(POSTER_STATUS_LABELS[drink.public_status])
+  const styleText = drink.profile.beer_style?.trim() || ''
+  const breweryText = breweryOriginName(drink, breweryName(drink))
+  const abvText = abvLabel(drink)
+  const description = drinkShareDescription(drink)
+  const prices = sharePriceItems(drink, showPrices)
+
+  return (
+    <View
+      style={{
+        height: cardHeight * scale,
+        borderRadius: (isTwo ? 22 : 20) * scale,
+        borderWidth: Math.max(1, 1.5 * scale),
+        borderColor: palette.cardBorder,
+        backgroundColor: palette.card,
+        paddingHorizontal: padX * scale,
+        paddingVertical: padY * scale,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: artGap * scale,
+        overflow: 'hidden',
+      }}
+    >
+      <CornerStatusTag
+        drink={drink}
+        palette={palette}
+        scale={scale}
+        top={isTwo ? 28 : 24}
+        right={isTwo ? 28 : 26}
+        fontSize={isTwo ? 22 : 20}
+        padH={isTwo ? 14 : 12}
+        padV={isTwo ? 6 : 5}
+        radius={isTwo ? 9 : 8}
+      />
+
+      <ArtworkWithTap
+        imageUrl={drink.image_url}
+        tapLabel={tapLabel}
+        size={artSize}
+        radius={isTwo ? 18 : 14}
+        badgeFont={isTwo ? 24 : 22}
+        badgeHeight={isTwo ? 44 : 38}
+        badgeInset={isTwo ? 12 : 10}
+        palette={palette}
+        scale={scale}
+        onArtworkSettled={onArtworkSettled}
+      />
+
+      <View style={{ flex: 1, minWidth: 0, height: artSize * scale, justifyContent: 'space-between' }}>
+        <View style={{ gap: (isTwo ? 8 : 6) * scale }}>
+          <Text
+            style={[
+              styles.drinkName,
+              {
+                color: palette.text,
+                fontSize: (isTwo ? 48 : 42) * scale,
+                lineHeight: (isTwo ? 58 : 50) * scale,
+                paddingRight: hasStatus ? (isTwo ? 104 : 96) * scale : 0,
+              },
+            ]}
+            numberOfLines={2}
+            ellipsizeMode="tail"
+          >
+            {displayDrinkName(drink)}
+          </Text>
+
+          {styleText ? (
+            <Text
+              style={[
+                styles.drinkStyle,
+                {
+                  color: palette.style,
+                  fontSize: (isTwo ? 31 : 28) * scale,
+                  lineHeight: (isTwo ? 39 : 35) * scale,
+                },
+              ]}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
+              {styleText}
+            </Text>
+          ) : null}
+
+          {breweryText ? (
+            <Text
+              style={[
+                styles.brewery,
+                {
+                  color: palette.muted,
+                  fontSize: (isTwo ? 26 : 24) * scale,
+                  lineHeight: (isTwo ? 34 : 31) * scale,
+                },
+              ]}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
+              {breweryText}
+            </Text>
+          ) : null}
+
+          {abvText ? (
+            <Text
+              style={[
+                styles.abv,
+                {
+                  color: palette.faint,
+                  fontSize: (isTwo ? 24 : 23) * scale,
+                  lineHeight: (isTwo ? 31 : 29) * scale,
+                },
+              ]}
+              numberOfLines={1}
+            >
+              {abvText}
+            </Text>
+          ) : null}
+
+          {description ? (
+            <Text
+              style={[
+                styles.description,
+                {
+                  color: palette.description,
+                  fontSize: (isTwo ? 23 : 21) * scale,
+                  lineHeight: (isTwo ? 33 : 29) * scale,
+                  marginTop: (isTwo ? 6 : 2) * scale,
+                },
+              ]}
+              numberOfLines={isTwo ? (prices.length ? 5 : 6) : (prices.length ? 3 : 4)}
+              ellipsizeMode="tail"
+            >
+              {description}
+            </Text>
+          ) : null}
+        </View>
+
+        {prices.length ? (
+          <View style={{ alignItems: 'flex-end' }}>
+            <PriceBlock
+              items={prices}
+              palette={palette}
+              scale={scale}
+              stackedSingle={isTwo}
+              detailFont={isTwo ? 24 : 23}
+              priceFont={isTwo ? 48 : 40}
+              multiDetailFont={isTwo ? 23 : 22}
+              multiPriceFont={isTwo ? 30 : 27}
+            />
+          </View>
+        ) : null}
+      </View>
+    </View>
+  )
+}
+
+function GridFourCard({
+  drink,
+  index,
+  cardWidth,
+  cardHeight,
+  anyHasDesc,
+  showPrices,
+  palette,
+  scale,
+  onArtworkSettled,
+}: {
+  drink: DraftDrink
+  index: number
+  cardWidth: number
+  cardHeight: number
+  anyHasDesc: boolean
+  showPrices: boolean
+  palette: PosterPalette
+  scale: number
+  onArtworkSettled?: (url: string) => void
+}) {
+  const tapLabel = posterTapLabel(drink, index)
+  const styleText = drink.profile.beer_style?.trim() || ''
+  const breweryText = breweryOriginName(drink, breweryName(drink))
+  const abvText = abvLabel(drink)
+  const description = drinkShareDescription(drink)
+  const prices = sharePriceItems(drink, showPrices)
+  const artSize = anyHasDesc ? 248 : 286
+
+  return (
+    <View
+      style={{
+        width: cardWidth * scale,
+        height: cardHeight * scale,
+        borderRadius: 20 * scale,
+        borderWidth: Math.max(1, 1.5 * scale),
+        borderColor: palette.cardBorder,
+        backgroundColor: palette.card,
+        paddingHorizontal: 24 * scale,
+        paddingTop: 20 * scale,
+        paddingBottom: 20 * scale,
+        overflow: 'hidden',
+      }}
+    >
+      <CornerStatusTag
+        drink={drink}
+        palette={palette}
+        scale={scale}
+        top={18}
+        right={18}
+        fontSize={18}
+        padH={11}
+        padV={4}
+        radius={7}
+      />
+
+      <View style={{ alignItems: 'center' }}>
+        <ArtworkWithTap
+          imageUrl={drink.image_url}
+          tapLabel={tapLabel}
+          size={artSize}
+          radius={14}
+          badgeFont={20}
+          badgeHeight={36}
+          badgeInset={10}
+          palette={palette}
+          scale={scale}
+          onArtworkSettled={onArtworkSettled}
+        />
+      </View>
+
+      <View style={{ flex: 1, marginTop: 18 * scale, justifyContent: 'space-between' }}>
+        <View style={{ gap: 4 * scale }}>
+          <Text
+            style={[
+              styles.drinkName,
+              {
+                color: palette.text,
+                fontSize: 34 * scale,
+                lineHeight: 42 * scale,
+              },
+            ]}
+            numberOfLines={anyHasDesc ? 1 : 2}
+            ellipsizeMode="tail"
+          >
+            {displayDrinkName(drink)}
+          </Text>
+
+          {styleText ? (
+            <Text
+              style={[
+                styles.drinkStyle,
+                { color: palette.style, fontSize: 24 * scale, lineHeight: 30 * scale },
+              ]}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
+              {styleText}
+            </Text>
+          ) : null}
+
+          {breweryText || abvText ? (
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 * scale }}>
+              {breweryText ? (
+                <Text
+                  style={[
+                    styles.brewery,
+                    { color: palette.muted, fontSize: 21 * scale, lineHeight: 27 * scale, flexShrink: 1 },
+                  ]}
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                >
+                  {breweryText}
+                </Text>
+              ) : null}
+              {abvText ? (
+                <Text
+                  style={[
+                    styles.abv,
+                    { color: palette.faint, fontSize: 20 * scale, lineHeight: 26 * scale, flexShrink: 0 },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {abvText}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+
+          {description ? (
+            <Text
+              style={[
+                styles.description,
+                {
+                  color: palette.description,
+                  fontSize: 20 * scale,
+                  lineHeight: 26 * scale,
+                  marginTop: 4 * scale,
+                },
+              ]}
+              numberOfLines={prices.length > 1 ? 2 : prices.length === 1 ? 3 : 4}
+              ellipsizeMode="tail"
+            >
+              {description}
+            </Text>
+          ) : null}
+        </View>
+
+        {prices.length ? (
+          <View style={{ alignItems: 'flex-end', marginTop: 8 * scale }}>
+            <PriceBlock
+              items={prices}
+              palette={palette}
+              scale={scale}
+              stackedSingle={false}
+              detailFont={19}
+              priceFont={30}
+              multiDetailFont={18}
+              multiPriceFont={22}
+            />
+          </View>
+        ) : null}
+      </View>
+    </View>
+  )
+}
+
+function CompactFiveCard({
+  drink,
+  index,
+  cardHeight,
+  showPrices,
+  palette,
+  scale,
+  onArtworkSettled,
+}: {
+  drink: DraftDrink
+  index: number
+  cardHeight: number
+  showPrices: boolean
+  palette: PosterPalette
+  scale: number
+  onArtworkSettled?: (url: string) => void
+}) {
+  const padX = 22
+  const padY = 16
+  const artSize = Math.min(182, cardHeight - padY * 2)
+  const tapLabel = posterTapLabel(drink, index)
+  const hasStatus = drink.public_status !== 'available' && Boolean(POSTER_STATUS_LABELS[drink.public_status])
+  const styleText = drink.profile.beer_style?.trim() || ''
+  const breweryText = breweryOriginName(drink, breweryName(drink))
+  const abvText = abvLabel(drink)
+  const description = drinkShareDescription(drink)
+  const prices = sharePriceItems(drink, showPrices)
+
+  return (
+    <View
+      style={{
+        height: cardHeight * scale,
+        borderRadius: 16 * scale,
+        borderWidth: Math.max(1, 1.5 * scale),
+        borderColor: palette.cardBorder,
+        backgroundColor: palette.card,
+        paddingHorizontal: padX * scale,
+        paddingVertical: padY * scale,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 20 * scale,
+        overflow: 'hidden',
+      }}
+    >
+      <CornerStatusTag
+        drink={drink}
+        palette={palette}
+        scale={scale}
+        top={16}
+        right={22}
+        fontSize={17}
+        padH={10}
+        padV={4}
+        radius={7}
+      />
+
+      <ArtworkWithTap
+        imageUrl={drink.image_url}
+        tapLabel={tapLabel}
+        size={artSize}
+        radius={12}
+        badgeFont={17}
+        badgeHeight={30}
+        badgeInset={8}
+        palette={palette}
+        scale={scale}
+        onArtworkSettled={onArtworkSettled}
+      />
+
+      <View
+        style={{
+          flex: 1,
+          minWidth: 0,
+          height: artSize * scale,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 16 * scale,
+        }}
+      >
+        <View style={{ flex: 1, minWidth: 0, justifyContent: 'center', gap: 5 * scale }}>
+          <Text
+            style={[
+              styles.drinkName,
+              {
+                color: palette.text,
+                fontSize: 33 * scale,
+                lineHeight: 40 * scale,
+                paddingRight: !prices.length && hasStatus ? 84 * scale : 0,
+              },
+            ]}
+            numberOfLines={1}
+            ellipsizeMode="tail"
+          >
+            {displayDrinkName(drink)}
+          </Text>
+
+          {styleText ? (
+            <Text
+              style={[
+                styles.drinkStyle,
+                { color: palette.style, fontSize: 24 * scale, lineHeight: 30 * scale },
+              ]}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
+              {styleText}
+            </Text>
+          ) : null}
+
+          {breweryText || abvText ? (
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 12 * scale }}>
+              {breweryText ? (
+                <Text
+                  style={[
+                    styles.brewery,
+                    { color: palette.muted, fontSize: 21 * scale, lineHeight: 27 * scale, flexShrink: 1 },
+                  ]}
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                >
+                  {breweryText}
+                </Text>
+              ) : null}
+              {abvText ? (
+                <Text
+                  style={[
+                    styles.abv,
+                    { color: palette.faint, fontSize: 20 * scale, lineHeight: 26 * scale, flexShrink: 0 },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {abvText}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+
+          {description ? (
+            <Text
+              style={[
+                styles.description,
+                {
+                  color: palette.description,
+                  fontSize: 20 * scale,
+                  lineHeight: 26 * scale,
+                  marginTop: 2 * scale,
+                },
+              ]}
+              numberOfLines={2}
+              ellipsizeMode="tail"
+            >
+              {description}
+            </Text>
+          ) : null}
+        </View>
+
+        {prices.length ? (
+          <View
+            style={{
+              height: artSize * scale,
+              justifyContent: 'flex-end',
+              alignItems: 'flex-end',
+              paddingTop: hasStatus ? 40 * scale : 0,
+              flexShrink: 0,
+            }}
+          >
+            <PriceBlock
+              items={prices}
+              palette={palette}
+              scale={scale}
+              stackedSingle
+              detailFont={20}
+              priceFont={34}
+              multiDetailFont={19}
+              multiPriceFont={24}
+            />
+          </View>
+        ) : null}
+      </View>
+    </View>
+  )
 }
 
 const styles = StyleSheet.create({
-  poster: {
-    width: POSTER_WIDTH,
-    height: POSTER_HEIGHT,
-    backgroundColor: PAPER,
-    overflow: 'hidden',
-  },
-  header: {
-    height: HEADER_HEIGHT,
-    paddingHorizontal: 18,
-    paddingTop: 11,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-  },
-  barName: {
-    flex: 1,
-    color: INK,
-    fontFamily: SANS_MEDIUM_FONT,
-    fontSize: 23,
-    lineHeight: 30,
-    letterSpacing: -0.35,
-    paddingRight: 10,
-  },
-  headerMeta: {
-    flexShrink: 0,
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 7,
-    paddingTop: 8,
-  },
-  date: {
-    color: INK,
-    fontFamily: LATIN_DISPLAY_FONT,
-    fontSize: 7.2,
-    lineHeight: 10,
-    letterSpacing: 1.9,
-  },
-  heading: {
-    color: RELEASE_RED,
-    fontFamily: SANS_MEDIUM_FONT,
-    fontSize: 11.5,
-    lineHeight: 17,
-    letterSpacing: 1.6,
-  },
-  headerRule: {
+  offscreenHost: {
     position: 'absolute',
-    left: 18,
-    right: 18,
-    bottom: 4,
-    height: 1,
-    backgroundColor: FRAME_RULE,
-  },
-  list: { height: LIST_HEIGHT, paddingHorizontal: LIST_PAD_X },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  rowDivider: {
-    borderBottomWidth: 1,
-    borderBottomColor: RULE,
-  },
-  numberColumn: {
-    width: NUMBER_COL_WIDTH,
-    alignItems: 'flex-start',
-    justifyContent: 'center',
-    alignSelf: 'stretch',
-  },
-  number: { color: ACCENT, fontFamily: SANS_MEDIUM_FONT },
-  artworkFrame: {
-    flexShrink: 0,
-    overflow: 'hidden',
-    backgroundColor: PAPER,
-  },
-  copy: {
-    flex: 1,
-    minWidth: 0,
-    marginLeft: COPY_GAP,
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  singleBody: { flex: 1, paddingTop: 5, paddingBottom: 2 },
-  singleHero: {
-    height: SINGLE_ART_SIZE,
-    flexDirection: 'row',
-    alignItems: 'stretch',
-  },
-  singleNumberColumn: {
-    width: 45,
-    alignItems: 'flex-start',
-    justifyContent: 'center',
-  },
-  singleNumber: {
-    color: ACCENT,
-    fontFamily: SANS_MEDIUM_FONT,
-    fontSize: 17,
-    lineHeight: 22,
-  },
-  singleArtFrame: {
-    width: SINGLE_ART_SIZE,
-    height: SINGLE_ART_SIZE,
-    flexShrink: 0,
-    overflow: 'hidden',
-    backgroundColor: PAPER,
-  },
-  singleArt: { width: SINGLE_ART_SIZE, height: SINGLE_ART_SIZE },
-  singleInfo: { marginTop: 8 },
-  singleBrewery: {
-    color: ACCENT,
-    fontFamily: SANS_FONT,
-    fontSize: 10.5,
-    lineHeight: 14,
-  },
-  singleName: {
-    color: INK,
-    fontFamily: SANS_MEDIUM_FONT,
-    fontSize: 17,
-    lineHeight: 21,
-    marginTop: 1,
-  },
-  singleStatus: {
-    alignSelf: 'flex-start',
-    marginTop: 3,
-    fontFamily: SANS_FONT,
-    fontSize: 8,
-    lineHeight: 10,
-  },
-  singleMeta: {
-    color: INK,
-    fontFamily: SANS_FONT,
-    fontSize: 10.5,
-    lineHeight: 15,
-    marginTop: 1,
-  },
-  singleCopyRule: {
-    width: '78%',
-    height: 1,
-    backgroundColor: 'rgba(74,77,81,0.42)',
-    marginTop: 5,
-    marginBottom: 5,
-  },
-  singleDescription: {
-    width: '88%',
-    color: INK,
-    fontFamily: SANS_FONT,
-    fontSize: 9,
-    lineHeight: 12,
-  },
-  singlePrices: {
-    color: ACCENT,
-    fontFamily: SANS_FONT,
-    fontSize: 8.5,
-    lineHeight: 12,
-    marginTop: 7,
-  },
-  brewery: { color: ACCENT, fontFamily: SANS_FONT },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 1 },
-  drinkName: { flex: 1, minWidth: 0, color: INK, fontFamily: SANS_MEDIUM_FONT },
-  status: { flexShrink: 0, fontFamily: SANS_FONT },
-  meta: { color: INK, fontFamily: SANS_FONT, marginTop: 1 },
-  description: { color: 'rgba(23,21,18,0.75)', fontFamily: SANS_FONT, marginTop: 2 },
-  prices: { color: ACCENT, fontFamily: SANS_FONT, marginTop: 3, maxWidth: '100%' },
-  footer: { height: FOOTER_HEIGHT, marginHorizontal: 18, position: 'relative' },
-  footerRule: {
-    position: 'absolute',
-    left: 0,
-    right: QR_SIZE + 11,
-    top: QR_SIZE / 2,
-    height: 1,
-    backgroundColor: FRAME_RULE,
-  },
-  footerRuleWithoutQr: { right: 0 },
-  footerText: {
-    position: 'absolute',
-    left: 0,
-    top: QR_SIZE / 2 + 7,
-    color: FOOTER_GRAY,
-    fontFamily: LATIN_DISPLAY_FONT,
-    fontSize: 8.2,
-    lineHeight: 12,
-  },
-  qrFrame: {
-    position: 'absolute',
-    right: 0,
+    left: -10000,
     top: 0,
-    width: QR_SIZE,
-    height: QR_SIZE,
-    padding: 2,
-    backgroundColor: '#FFFFFF',
   },
-  qrImage: { width: QR_SIZE - 4, height: QR_SIZE - 4 },
+  previewFrame: {
+    borderRadius: 10,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(245,241,230,0.08)',
+  },
+  headerRow: { flexDirection: 'row', alignItems: 'flex-end' },
+  barName: { flex: 1, minWidth: 0, fontFamily: SANS_SEMIBOLD, letterSpacing: -0.4 },
+  headerMeta: { flexShrink: 0, flexDirection: 'row', alignItems: 'baseline' },
+  headerDate: { fontFamily: SANS_MEDIUM, fontVariant: ['tabular-nums'] },
+  releaseHeading: { fontFamily: SANS_SEMIBOLD, letterSpacing: 1.4 },
+  drinkName: { fontFamily: SANS_SEMIBOLD },
+  drinkStyle: { fontFamily: SANS_MEDIUM },
+  brewery: { fontFamily: SANS },
+  abv: { fontFamily: SANS, fontVariant: ['tabular-nums'] },
+  description: { fontFamily: SANS },
+  priceDetail: { fontFamily: SANS, fontVariant: ['tabular-nums'] },
+  priceHero: { fontFamily: SANS_SEMIBOLD, fontVariant: ['tabular-nums'] },
+  statusText: { fontFamily: SANS_MEDIUM },
+  footerBrand: { fontFamily: SANS_SEMIBOLD, letterSpacing: 0.4 },
+  footerMeta: { fontFamily: SANS, fontVariant: ['tabular-nums'] },
 })

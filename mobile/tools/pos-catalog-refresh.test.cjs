@@ -9,7 +9,7 @@ function loadModule(path, rpc) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
   }).outputText
   const exports = {}
-  vm.runInNewContext(code, { exports, require: name => {
+  vm.runInNewContext(code, { exports, process: { env: {} }, require: name => {
     assert.equal(name, './supabase')
     return { supabase: { rpc } }
   } })
@@ -21,7 +21,7 @@ test('酒头数量请求挂起时酒单仍能返回', async () => {
   const payload = { ok: true, tenant: { id: 'A' }, drinks: [] }
   const api = loadModule('../lib/taplistOwnerApi.ts', (name, params) => {
     assert.equal(params.p_tenant_id, 'A')
-    if (name === 'get_owner_taplist_payload') return Promise.resolve({ data: payload })
+    if (name === 'get_pos_taplist_payload') return Promise.resolve({ data: payload })
     assert.equal(name, 'get_tenant_tap_slot_count')
     return new Promise(resolve => { finishCount = resolve })
   })

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>No Menu 珠海 / VEGA TAPROOM 小红书工具</title>
+  <title>No Menu 宁波 / 苔藓 Taproom 小红书工具</title>
   <style>
     :root{color-scheme:dark;--bg:#0d0e0c;--panel:#151613;--line:#34352f;--text:#f4efe5;--muted:#aaa89f;--paper:#e8dfcf;--ink:#171814;--rust:#b64b32;--teal:#315d61}
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
@@ -16,17 +16,17 @@
   <main class="shell">
     <aside class="sidebar">
       <h1>NO MENU<br>城市 / 酒吧上线海报</h1>
-      <p class="intro">制作珠海 VEGA TAPROOM 的门店介绍与酒单图片。</p>
+      <p class="intro">制作宁波苔藓 Taproom 的门店介绍与酒单图片。</p>
       <section class="group">
         <h2 class="group-title">FEATURE INFO</h2>
         <div class="grid">
-          <div class="field"><label>城市</label><input id="city" value="珠海"></div>
-          <div class="field"><label>城市英文</label><input id="cityEn" value="ZHUHAI"></div>
-          <div class="field"><label>当前 Tap</label><input id="tapCount" value="18"></div>
+          <div class="field"><label>城市</label><input id="city" value="宁波"></div>
+          <div class="field"><label>当前 Tap</label><input id="tapCount" value="13"></div>
         </div>
-        <div class="field"><label>酒吧</label><input id="bar" value="VEGA TAPROOM"></div>
-        <div class="field"><label>地址</label><input id="address" value="香洲区 · 金山一巷35号喜乐里104铺"></div>
-        <div class="field"><label>营业时间</label><input id="hours" value="18:30–01:00"></div>
+        <div class="field"><label>酒吧</label><input id="bar" value="苔藓 Taproom"></div>
+        <div class="field"><label>地址</label><input id="address" value="甬江街道花语江湾88号1-35"></div>
+        <div class="field"><label>营业时间</label><input id="hours" value=""></div>
+        <div class="field"><label>门店照片 URL</label><input id="photo" value="https://img.nomenuapp.com/prod/tenants/db927fe3-875c-48ae-9c51-d029a1079742/covers/9b03a2c2-9f15-493d-8e2b-a68f979fdb69.jpg"></div>
       </section>
       <section class="group">
         <h2 class="group-title">REAL DATA</h2>
@@ -36,7 +36,7 @@
       <section class="group">
         <h2 class="group-title">PREVIEW / EXPORT</h2>
         <div class="field"><label>页面</label><select id="page"></select></div>
-        <div class="field"><label>文件名</label><input id="filename" value="no-menu-zhuhai-vega"></div>
+        <div class="field"><label>文件名</label><input id="filename" value="no-menu-ningbo-taixian"></div>
         <div class="actions"><button class="action primary" id="download">下载当前页</button><button class="action" id="downloadAll">下载全部</button></div>
       </section>
     </aside>
@@ -45,28 +45,22 @@
   <script>
     if(new URLSearchParams(location.search).get('export')==='1')document.body.classList.add('export-mode')
     const items=[
-      {name:'斗门拉格',brewery:'青岛啤酒',style:'拉格',abv:'4%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/3fb6f076-6da5-4ceb-b358-c8a597b11e2c/drinks/a133fe92-fe60-4073-a7eb-0242328321e2/d3e8197a-ca4c-4ead-9715-03fb8de01863.png',country:'中国'},
-      {name:'黯牙',brewery:'幽灵镇',style:'浑浊IPA',abv:'6.8%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/3fb6f076-6da5-4ceb-b358-c8a597b11e2c/drinks/3ce12d8e-0c2a-407f-9899-9f5509a69b72/c4b805a3-e349-44b4-b68f-f654acf111e1.png',country:'美国'},
-      {name:'镜映效应',brewery:'空想主义',style:'美式淡色艾尔',abv:'3.5%',status:'上新',servings:[],image:'https://img.nomenuapp.com/prod/tenants/3fb6f076-6da5-4ceb-b358-c8a597b11e2c/drinks/cbde4fad-24f7-4024-be7c-afbb17501b3a/mwxlx8ro-u3rozgchhl.jpg'},
-      {name:'潜行故障',brewery:'哈德逊河谷',style:'酸IPA',abv:'7%',status:'上新',servings:[],image:'https://img.nomenuapp.com/prod/products/da6ecf6a-dcd0-40c1-b41c-83be2a0f3118/c69984de-d7f3-4e77-97e5-c092ab9e7a38.jpg',country:'美国'},
-      {name:'全面崩塌',brewery:'幽灵镇',style:'西海岸双倍IPA',abv:'7.1%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/3fb6f076-6da5-4ceb-b358-c8a597b11e2c/drinks/af110b03-7486-4970-a2be-217214087019/70786697-8d9d-4356-b204-b2045f8a9c3d.jpg',country:'美国'},
-      {name:'自然之子',brewery:'艾根伯格',style:'德式窖藏啤酒',abv:'4.8%',status:'上新',servings:[],image:'https://img.nomenuapp.com/prod/products/c7348e47-8537-46c3-a45b-a67ed99d14e5/7ae021dc-49c4-41cf-a57f-2320777bfb9c.jpg',country:'奥地利'},
-      {name:'老巴伐利亚传统小麦',brewery:'艾英格',style:'小麦啤酒',abv:'5.8%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/products/4d9528bf-195f-4d65-ae70-02f8b3897a21/6fda557d-7d37-45bf-9904-4fe8fd7d59af.jpg',country:'德国'},
-      {name:'背对背',brewery:'布劳吉',style:'比利时烈性金色艾尔',abv:'8%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/3fb6f076-6da5-4ceb-b358-c8a597b11e2c/drinks/b46abea7-e899-4558-9314-ae506fbef703/b7cae819-61db-44c0-ae32-b20f82e4bef8.jpg',country:'比利时'},
-      {name:'Golden Stone',brewery:'小野兽',style:'水果啤酒',abv:'8.1%',status:'上新',servings:[],image:'https://img.nomenuapp.com/prod/tenants/3fb6f076-6da5-4ceb-b358-c8a597b11e2c/drinks/cacab39b-c889-42f4-8eaa-59cc5a5ce800/mx0uuxmv-9itguz267d.jpg'},
-      {name:'守护',brewery:'马波隆',style:'南法窖藏啤酒',abv:'8.4%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/3fb6f076-6da5-4ceb-b358-c8a597b11e2c/drinks/81e1671b-f9d5-4a6d-a37f-39d6f88b45ca/d8ca110b-87fa-41a6-9420-cfedf9b33a80.jpg',country:'法国'},
-      {name:'憨憨',brewery:'亡语酒厂',style:'美式棕色艾尔',abv:'5.5%',status:'上新',servings:[],image:'https://img.nomenuapp.com/prod/tenants/3fb6f076-6da5-4ceb-b358-c8a597b11e2c/drinks/010d9817-9e8d-4f96-8704-4f24a3873f52/0612ab86-9905-4e4d-a419-df4eacec0749.jpg',country:'美国'},
-      {name:'黑金',brewery:'百德福',style:'深色拉格',abv:'4.7%',status:'上新',servings:[],image:'https://img.nomenuapp.com/prod/products/6cf786c8-8d2f-4eb7-ab5e-22009f5c4128/4b20e656-efd0-4b91-b5ff-74fec403f3eb.jpg',country:'捷克'},
-      {name:'钢铁脊梁',brewery:'面纱酒厂',style:'帝国世涛',abv:'12%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/3fb6f076-6da5-4ceb-b358-c8a597b11e2c/drinks/6431a8a3-7b8a-40bf-95ee-84f64e914564/e2154d50-bf36-48e9-b6f1-c5afd45b7d67.jpg',country:'美国'},
-      {name:'双倍爆汁',brewery:'焊接工厂',style:'DDH双倍浑浊IPA',abv:'8.6%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/products/4a160c86-fc58-4689-bd15-3e6a80934bb3/02606e44-9174-48fc-a73a-3cee5bb9c34f.png',country:'美国'},
-      {name:'浮光',brewery:'会饮酿造',style:'蜜桃李子白茶西打',abv:'2.7%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/3fb6f076-6da5-4ceb-b358-c8a597b11e2c/drinks/ae4cb50a-ef29-4f33-b196-fa832aa04e06/f0738bee-f807-4931-beb4-bb325152008c.png',country:'中国'},
-      {name:'桃太郎的北海道',brewery:'远山啤酒',style:'清酒酒粕果泥酸艾尔',abv:'5.8%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/products/c148ce97-f370-4293-84c9-2f1b6eeb6597/cd2572ad-22cf-463f-b23a-881190877366.jpg',country:'中国'},
-      {name:'黑加仑与静物',brewery:'鼻行兽',style:'黑加仑黑莓蔓越莓酸艾尔',abv:'6%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/3fb6f076-6da5-4ceb-b358-c8a597b11e2c/drinks/3f9a269e-a834-485d-ad8b-bd2421401475/0d6892b3-9dd4-434f-b3f2-577a1e82c070.jpg',country:'中国'},
-      {name:'浆果雨林',brewery:'Jollee',style:'浆果洛神花歌海娜',abv:'6.5%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/3fb6f076-6da5-4ceb-b358-c8a597b11e2c/drinks/5d23c78c-dcfb-4542-96bb-154a6e8014f9/622f7f42-289c-4266-a454-e0da4a0783a5.jpg',country:'中国'}
+      {name:'白色秘宝',brewery:'玄水屋 × 邪恶双子',style:'水果酸IPA',abv:'5.5%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/products/e0b29940-4fcc-42ec-b7e6-97e430787c5d/4134f44a-dc46-404c-a424-970f0ee8bb3f.jpg',breweryCountry:'中国'},
+      {name:'呜哇',brewery:'玄水屋',style:'黄色水果酸艾尔',abv:'4.2%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/products/d3898c96-0365-4feb-8850-3ae6b43cffc0/2d41aef8-041a-41a7-9325-11b330a55eb5.jpg',breweryCountry:'中国'},
+      {name:'入滇',brewery:'杯吾酿造 × 信使',style:'滇橄榄木姜子酸拉格',abv:'4%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/db927fe3-875c-48ae-9c51-d029a1079742/drinks/8b5606d5-0910-4e1c-8f30-0723019e1de3/4c90f54c-a35e-4114-9740-f4c6cab2709d.jpg',breweryCountry:'中国'},
+      {name:'紫苏酸木瓜',brewery:'杯吾酿造',style:'增味古斯',abv:'5%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/tenants/db927fe3-875c-48ae-9c51-d029a1079742/drinks/507e9ad6-3dba-4f3f-8c29-a7e1e006625c/e9f7379f-a204-4044-b011-33cb7e55c3a2.jpg',breweryCountry:'中国'},
+      {name:'初中',brewery:'艾薇儿',style:'西海岸IPA',abv:'7.1%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/products/fdf0dcf1-d926-4691-831f-bab3ee1c618b/193be120-30a5-4f25-99cd-523ff44fa91f.jpg',breweryCountry:'美国'},
+      {name:'卷菊',brewery:'疯熊工业',style:'草本赛松',abv:'5.4%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/products/04ef24a4-5e6d-42cb-a8cb-8199c991e19d/d5986a04-12dd-422a-874e-27db4fb040ea.jpg',breweryCountry:'中国'},
+      {name:'双倍蜜瓜龙白日梦',brewery:'另一半',style:'双倍干投双倍燕麦奶油浑浊IPA',abv:'8.5%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/products/94b264bd-70cd-4cde-9102-79ea12c22437/2b6b36e2-9703-45ae-966b-fafe5c646af6.jpg',breweryCountry:'美国'},
+      {name:'离离-澳洲2026',brewery:'疯熊工业',style:'三倍干投浑浊IPA',abv:'8%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/products/6c2cab69-db85-4fc2-bcf3-2db41bf1a21b/435dd575-15b4-4e64-a28b-72bc29d8e592.jpg',breweryCountry:'中国'},
+      {name:'液体面包',brewery:'FEVER',style:'慕尼黑深色啤酒',abv:'5.5%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/products/c8b3716d-aa44-4ec9-8b67-531e04fa78e2/fe066467-60c1-4e95-8068-1e5bc6fd1a23.jpg',breweryCountry:'中国'},
+      {name:'清亮',brewery:'艾根伯格',style:'德式小麦',abv:'5%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/products/24f34c2e-3456-4d5b-b4cb-a1bb250c66a0/0fb657a5-898a-418a-ba11-5316b979b726.jpg',breweryCountry:'奥地利'},
+      {name:'法里纳',brewery:'矛盾体',style:'科隆',abv:'5.2%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/products/9d63bf13-d442-4cdb-83c3-aee12906097f/a6892150-1778-4426-9f51-fc0be9248d72.jpg',breweryCountry:'美国'},
+      {name:'和风',brewery:'酸羽酿造',style:'野菌艾尔',abv:'6.7%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/products/b2bf8e44-7dff-4cc3-900a-06dd788c98c7/0a4e69f4-bac9-482a-b429-aa84d0016df2.jpg',breweryCountry:'中国'},
+      {name:'酋长岩',brewery:'远山啤酒',style:'美式IPA',abv:'7.3%',status:'在售',servings:[],image:'https://img.nomenuapp.com/prod/products/afdb22cf-c612-454a-b1d4-9cedd70a1cc9/a25c5049-f9a0-498d-8811-8f7e3f5e3f88.jpg',breweryCountry:'中国'}
     ]
-    const breweryCountries={'波莫纳岛':'英国','酒花民族':'澳大利亚','一滴':'澳大利亚','玻璃金字塔':'芬兰','猫宁':'新西兰','本澜':'英国','SOMA':'西班牙','丹顿':'澳大利亚','雪梨山':'澳大利亚','布鲁斯奇酿酒厂':'加拿大','安荷酒厂':'英国'}
     const $=id=>document.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d'),images=new Map();let data=structuredClone(items)
-    const fields={city:$('city'),cityEn:$('cityEn'),tapCount:$('tapCount'),bar:$('bar'),address:$('address'),hours:$('hours'),data:$('data'),page:$('page'),filename:$('filename')};fields.data.value=JSON.stringify(data,null,2)
+    const fields={city:$('city'),tapCount:$('tapCount'),bar:$('bar'),address:$('address'),hours:$('hours'),photo:$('photo'),data:$('data'),page:$('page'),filename:$('filename')};fields.data.value=JSON.stringify(data,null,2)
     function font(size,weight=400,mono=false){return `${weight} ${size}px ${mono?'"SFMono-Regular",Menlo,monospace':'"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif'}`}
     function text(s,x,y,size=32,weight=400,color='#171814',align='left',mono=false){ctx.save();ctx.fillStyle=color;ctx.font=font(size,weight,mono);ctx.textBaseline='top';ctx.textAlign=align;ctx.fillText(String(s),x,y);ctx.restore()}
     function fit(s,x,y,w,size,min=16,opt={}){let z=size;ctx.font=font(z,opt.weight||400,opt.mono);while(ctx.measureText(s).width>w&&z>min){z-=2;ctx.font=font(z,opt.weight||400,opt.mono)}text(s,x,y,z,opt.weight||400,opt.color||'#171814',opt.align||'left',opt.mono)}
@@ -74,18 +68,30 @@
     function locationPin(x,y,size,color,bg='#315d61'){ctx.save();ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(x,y+size*.58);ctx.bezierCurveTo(x-size*.13,y+size*.35,x-size*.48,y+size*.12,x-size*.48,y-size*.13);ctx.arc(x,y-size*.13,size*.48,Math.PI,0);ctx.bezierCurveTo(x+size*.48,y+size*.12,x+size*.13,y+size*.35,x,y+size*.58);ctx.fill();ctx.fillStyle=bg;ctx.beginPath();ctx.arc(x,y-size*.13,size*.16,0,Math.PI*2);ctx.fill();ctx.restore()}
     function coverImage(img,x,y,w,h){ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();const r=Math.max(w/img.naturalWidth,h/img.naturalHeight),dw=img.naturalWidth*r,dh=img.naturalHeight*r;ctx.drawImage(img,x+(w-dw)/2,y+(h-dh)/2,dw,dh);ctx.restore()}
     function paper(){ctx.fillStyle='#e8dfcf';ctx.fillRect(0,0,1080,1440);ctx.globalAlpha=.08;for(let y=0;y<1440;y+=12){line(0,y,1080,y,'#171814',1)}ctx.globalAlpha=1}
-    function drawCover(){paper();ctx.fillStyle='#315d61';ctx.fillRect(0,0,1080,160);text('NO MENU / 城市酒吧档案',62,54,28,650,'#f1eadf');text(fields.city.value,62,224,124,700,'#171814');ctx.font=font(124,700);const cityWidth=ctx.measureText(fields.city.value).width;text('精酿酒吧',62+cityWidth+34,292,46,650,'#b64b32');text(fields.cityEn.value,68,366,32,650,'#315d61','left',true);line(62,440,1018,440,'#171814',3);fit(fields.bar.value,62,500,956,112,56,{weight:700,color:'#171814'});ctx.fillStyle='#b64b32';ctx.fillRect(62,650,250,12);text(fields.tapCount.value,62,728,142,700,'#b64b32','left',true);text('款当前 TAP',274,814,34,650,'#171814');ctx.fillStyle='#171814';ctx.fillRect(0,1100,1080,340);text(fields.address.value,62,1160,30,650,'#f4efe5');text(`营业时间 ${fields.hours.value}`,62,1222,27,450,'#d0c7b8');text('NO MENU',62,1340,22,600,'#d0c7b8','left',true)}
+    function drawCover(){
+      const ink='#11120f',white='#f4f1e8',accent='#b8c78a',muted='#aaa99f';
+      ctx.fillStyle=ink;ctx.fillRect(0,0,1080,1440);
+      text('NO MENU',68,66,24,650,white,'left',true);
+      fit(fields.city.value,1012,52,420,54,26,{weight:650,color:accent,align:'right'});
+      const photo=images.get(fields.photo.value.trim());
+      fit(fields.bar.value,68,photo?196:526,944,104,48,{weight:700,color:white});
+      if(photo)coverImage(photo,0,365,1080,760);
+      const metaY=photo?1198:690;
+      fit(fields.address.value,68,metaY,944,30,20,{weight:500,color:white});
+      const details=[fields.tapCount.value.trim()&&`${fields.tapCount.value} 款 TAP`,fields.hours.value.trim()].filter(Boolean).join('  ·  ');
+      if(details)fit(details,68,metaY+58,944,25,18,{weight:450,color:muted});
+    }
     function drawBar(){ctx.fillStyle='#315d61';ctx.fillRect(0,0,1080,1440);text('NO MENU',62,58,24,650,'#d9d0c0','left',true);fit(fields.city.value,1018,48,480,42,28,{weight:700,color:'#e8dfcf',align:'right'});line(62,128,1018,128,'#8aa0a0',2);fit(fields.bar.value,62,174,956,82,42,{weight:700,color:'#fff8ed'});text(`${fields.tapCount.value} 款当前 TAP`,62,280,27,600,'#d9d0c0');locationPin(75,348,28,'#d9d0c0');text(fields.address.value,102,330,27,600,'#d9d0c0');const selected=[0,1,2,6,8],cards=[[62,430,450,300],[568,430,450,300],[62,774,300,300],[390,774,300,300],[718,774,300,300]];cards.forEach((c,i)=>{ctx.fillStyle='#d8cdbb';ctx.fillRect(...c);const img=images.get(data[selected[i]]?.image);if(img)coverImage(img,...c)});text('酒款可能随酒吧实时更新',62,1142,24,500,'#d9d0c0');text('NO MENU',62,1312,30,650,'#e8dfcf','left',true)}
     function menuPageCount(){return Math.ceil(data.length/6)}
     function menuPageSize(){return Math.ceil(data.length/menuPageCount())}
     function formatServings(item){return (item.servings||[]).map(s=>{const size=s.label||s.volume_ml?`${s.label||''}${s.label&&s.volume_ml?' · ':''}${s.volume_ml?`${s.volume_ml}ml`:''}`:'';return `${size}${size&&s.price!=null?' ':''}${s.price!=null?`¥${s.price}`:''}`.trim()}).filter(Boolean).join(' / ')}
-    function drawMenu(page){paper();const size=menuPageSize(),start=page*size,subset=data.slice(start,start+size);text('NO MENU',62,54,26,650,'#315d61','left',true);text(`${fields.city.value} · ${fields.bar.value}`,1018,58,22,600,'#315d61','right');line(62,118,1018,118,'#315d61',2);text('实时酒单',62,172,54,650);text(`${data.length} TAPS`,1018,190,22,650,'#b64b32','right',true);subset.forEach((item,i)=>{const y=286+i*190;text(String(start+i+1).padStart(2,'0'),62,y+10,22,650,'#b64b32','left',true);const img=images.get(item.image);if(img){coverImage(img,120,y-4,84,84);ctx.strokeStyle='#b8af9f';ctx.lineWidth=1;ctx.strokeRect(120,y-4,84,84)}const country=item.country||breweryCountries[item.brewery];if(country)text(country,228,y-7,15,500,'#777870');fit(`${item.brewery} · ${item.name}`,228,y+22,640,30,18,{weight:650});text(item.abv,1018,y+30,22,650,'#315d61','right',true);fit(item.style,228,y+66,640,22,16,{color:'#5f6059'});const servings=formatServings(item);if(servings)fit(servings,228,y+100,790,20,15,{weight:500,color:'#8a5749',mono:true});line(120,y+143,1018,y+143,'#b8af9f',1)})}
+    function drawMenu(page){paper();const size=menuPageSize(),start=page*size,subset=data.slice(start,start+size);text('NO MENU',62,54,26,650,'#315d61','left',true);text(`${fields.city.value} · ${fields.bar.value}`,1018,58,22,600,'#315d61','right');line(62,118,1018,118,'#315d61',2);text('实时酒单',62,172,54,650);text(`${data.length} TAPS`,1018,190,22,650,'#b64b32','right',true);subset.forEach((item,i)=>{const y=286+i*190;text(String(start+i+1).padStart(2,'0'),62,y+10,22,650,'#b64b32','left',true);const img=images.get(item.image);if(img){coverImage(img,120,y-4,84,84);ctx.strokeStyle='#b8af9f';ctx.lineWidth=1;ctx.strokeRect(120,y-4,84,84)}const country=item.breweryCountry;if(country)text(country,228,y-7,15,500,'#777870');fit(`${item.brewery} · ${item.name}`,228,y+22,640,30,18,{weight:650});text(item.abv,1018,y+30,22,650,'#315d61','right',true);fit(item.style,228,y+66,640,22,16,{color:'#5f6059'});const servings=formatServings(item);if(servings)fit(servings,228,y+100,790,20,15,{weight:500,color:'#8a5749',mono:true});line(120,y+143,1018,y+143,'#b8af9f',1)})}
     function pageCount(){return 2+menuPageCount()}
     function rebuildPages(){const requested=Number(new URLSearchParams(location.search).get('page')),current=Number.isFinite(requested)?Math.min(Math.max(requested,0),pageCount()-1):Math.min(Number(fields.page.value)||0,pageCount()-1),menuPages=pageCount()-2;fields.page.innerHTML='';['01 城市封面','02 酒吧与精选',...Array.from({length:menuPages},(_,i)=>`${String(i+3).padStart(2,'0')} 酒单 ${i+1}/${menuPages}`)].forEach((label,i)=>{const option=document.createElement('option');option.value=String(i);option.textContent=label;fields.page.appendChild(option)});fields.page.value=String(current)}
     function draw(){const p=Number(fields.page.value);ctx.clearRect(0,0,1080,1440);if(p===0)drawCover();else if(p===1)drawBar();else drawMenu(p-2)}
-    function preload(){let pending=0;for(const item of data){if(!item.image||images.has(item.image))continue;pending+=1;const img=new Image();img.crossOrigin='anonymous';const done=()=>{pending-=1;if(pending===0)document.body.dataset.ready='1';draw()};img.onload=()=>{images.set(item.image,img);done()};img.onerror=done;img.src=item.image}if(pending===0)document.body.dataset.ready='1'}
+    function preload(){let pending=0;for(const item of [...data,{image:fields.photo.value.trim()}]){if(!item.image||images.has(item.image))continue;pending+=1;const img=new Image();img.crossOrigin='anonymous';const done=()=>{pending-=1;if(pending===0)document.body.dataset.ready='1';draw()};img.onload=()=>{images.set(item.image,img);done()};img.onerror=done;img.src=item.image}if(pending===0)document.body.dataset.ready='1'}
     function download(p){fields.page.value=String(p);draw();const a=document.createElement('a');a.download=`${fields.filename.value}-${String(p+1).padStart(2,'0')}.png`;a.href=canvas.toDataURL('image/png');a.click()}
-    $('apply').onclick=()=>{try{data=JSON.parse(fields.data.value);fields.tapCount.value=String(data.length);images.clear();rebuildPages();preload();draw()}catch{alert('JSON 格式有误')}};fields.page.onchange=draw;for(const key of ['city','cityEn','tapCount','bar','address','hours'])fields[key].oninput=draw;$('download').onclick=()=>download(Number(fields.page.value));$('downloadAll').onclick=()=>{for(let i=0;i<pageCount();i++)setTimeout(()=>download(i),i*350);setTimeout(()=>{fields.page.value='0';draw()},pageCount()*350+300)};rebuildPages();preload();draw()
+    $('apply').onclick=()=>{try{data=JSON.parse(fields.data.value);fields.tapCount.value=String(data.length);images.clear();rebuildPages();preload();draw()}catch{alert('JSON 格式有误')}};fields.page.onchange=draw;fields.photo.onchange=()=>{preload();draw()};for(const key of ['city','tapCount','bar','address','hours'])fields[key].oninput=draw;$('download').onclick=()=>download(Number(fields.page.value));$('downloadAll').onclick=()=>{for(let i=0;i<pageCount();i++)setTimeout(()=>download(i),i*350);setTimeout(()=>{fields.page.value='0';draw()},pageCount()*350+300)};rebuildPages();preload();draw()
   </script>
 </body>
 </html>

@@ -1,0 +1,17 @@
+[Unit]
+Description=Archive merchant store visit counts
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=nomenu-ci
+Group=nomenu-ci
+WorkingDirectory=/opt/no-menu/consumer-intelligence
+EnvironmentFile=/etc/no-menu/consumer-intelligence-worker.env
+ExecStart=/opt/node26/bin/node src/sync-merchant-visits.js
+TimeoutStartSec=90
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true

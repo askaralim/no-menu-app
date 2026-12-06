@@ -21,13 +21,19 @@ import {
   buildTonightShareText,
   defaultTonightShareDrinkIds,
   displayDrinkName,
+  posterDate,
   shareableFullTaplistDrinks,
   shareableTonightDrinks,
   TONIGHT_SHARE_MAX_DRINKS,
 } from '../../lib/tonightShare'
-import { TonightSharePoster, type TonightSharePosterHandle } from './TonightSharePoster'
+import {
+  TonightSharePoster,
+  TonightSharePreview,
+  type TonightSharePosterHandle,
+} from './TonightSharePoster'
 import {
   FullTaplistPoster,
+  FullTaplistPreview,
   type FullTaplistLayout,
   type FullTaplistOutput,
   type FullTaplistPosterHandle,
@@ -60,13 +66,14 @@ export default function TonightShareSheet({ visible, draft, onClose }: Props) {
   const available = useMemo(() => shareableTonightDrinks(draft), [draft])
   const fullAvailable = useMemo(() => shareableFullTaplistDrinks(draft), [draft])
   const [exportKind, setExportKind] = useState<'new' | 'full'>('full')
-  const [fullTheme, setFullTheme] = useState<FullTaplistTheme>('dark')
+  const [posterTheme, setPosterTheme] = useState<FullTaplistTheme>('dark')
   const [fullLayout, setFullLayout] = useState<FullTaplistLayout>('double')
   const [fullOutput, setFullOutput] = useState<FullTaplistOutput>('long')
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [sharing, setSharing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [posterReady, setPosterReady] = useState(false)
+  const [generatedDate, setGeneratedDate] = useState(() => posterDate())
   const [webQrImageUrl, setWebQrImageUrl] = useState<string | null>(null)
   const [miniProgramCodeUrl, setMiniProgramCodeUrl] = useState<string | null>(null)
   const [qrKind, setQrKind] = useState<'none' | 'web' | 'mini'>('web')
@@ -77,10 +84,11 @@ export default function TonightShareSheet({ visible, draft, onClose }: Props) {
     if (!visible) return
     setSelectedIds(defaultTonightShareDrinkIds(available))
     setExportKind('full')
-    setFullTheme('dark')
+    setPosterTheme('dark')
     setFullLayout('double')
     setFullOutput('long')
     setQrKind('web')
+    setGeneratedDate(posterDate())
     setPosterReady(false)
     setSharing(false)
     setSaving(false)
@@ -129,6 +137,11 @@ export default function TonightShareSheet({ visible, draft, onClose }: Props) {
     [available, selectedIds],
   )
   const exportDrinks = exportKind === 'full' ? fullAvailable : selected
+
+  useEffect(() => {
+    if (!exportDrinks.length) setPosterReady(false)
+  }, [exportDrinks.length])
+
   const showPrices = (draft.tenant.public_price_mode ?? 'hide') === 'show'
   const barName = draft.tenant.display_name || draft.tenant.name
   const taplistUrl =
@@ -174,8 +187,8 @@ export default function TonightShareSheet({ visible, draft, onClose }: Props) {
       setSharing(false)
       for (const uri of uris) {
         await Sharing.shareAsync(uri, {
-          mimeType: exportKind === 'full' ? 'image/jpeg' : 'image/png',
-          UTI: exportKind === 'full' ? 'public.jpeg' : 'public.png',
+          mimeType: 'image/png',
+          UTI: 'public.png',
           dialogTitle: exportKind === 'full' ? '分享完整酒单' : '分享今晚上新',
         })
       }
@@ -215,7 +228,7 @@ export default function TonightShareSheet({ visible, draft, onClose }: Props) {
     }
   }
 
-  const actionsBusy = sharing || saving || (includeQr && qrLoading) || !posterReady
+  const actionsBusy = sharing || saving || (includeQr && qrLoading) || !posterReady || !exportDrinks.length
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
@@ -252,8 +265,8 @@ export default function TonightShareSheet({ visible, draft, onClose }: Props) {
           {exportKind === 'full' ? (
             <View style={styles.fullOptions}>
               <SettingRow label="底色">
-                <Choice label="黑色" selected={fullTheme === 'dark'} onPress={() => setFullTheme('dark')} />
-                <Choice label="白色" selected={fullTheme === 'light'} onPress={() => setFullTheme('light')} />
+                <Choice label="黑色" selected={posterTheme === 'dark'} onPress={() => setPosterTheme('dark')} />
+                <Choice label="白色" selected={posterTheme === 'light'} onPress={() => setPosterTheme('light')} />
               </SettingRow>
               <SettingRow label="版式" wide>
                 <Choice label="单栏" selected={fullLayout === 'single'} onPress={() => setFullLayout('single')} />
@@ -262,7 +275,7 @@ export default function TonightShareSheet({ visible, draft, onClose }: Props) {
               </SettingRow>
               {fullLayout === 'landscape' ? (
                 <SettingRow label="分页" last plain>
-                  <Text style={styles.settingNote}>超出一页时自动分页</Text>
+                  <Text style={styles.settingNote}>单页最多 16 款，超出自动均分</Text>
                 </SettingRow>
               ) : (
                 <SettingRow label="分页" last>
@@ -274,6 +287,12 @@ export default function TonightShareSheet({ visible, draft, onClose }: Props) {
             </View>
           ) : (
             <View>
+              <View style={styles.themeOnlyPanel}>
+                <SettingRow label="底色" last>
+                  <Choice label="黑色" selected={posterTheme === 'dark'} onPress={() => setPosterTheme('dark')} />
+                  <Choice label="白色" selected={posterTheme === 'light'} onPress={() => setPosterTheme('light')} />
+                </SettingRow>
+              </View>
               <Text style={styles.help}>
                 {hasNew
                   ? '默认选择标记为“上新”的酒款，也可以手动调整。'
@@ -315,33 +334,31 @@ export default function TonightShareSheet({ visible, draft, onClose }: Props) {
           )}
 
           {exportDrinks.length ? (
-            <View style={[styles.posterScale, exportKind === 'full' && styles.fullPosterScale]}>
+            <View style={styles.previewWrap}>
               {exportKind === 'full' ? (
-                <FullTaplistPoster
-                  ref={fullPosterRef}
+                <FullTaplistPreview
                   barName={barName}
                   drinks={fullAvailable}
                   showPrices={showPrices}
-                  theme={fullTheme}
+                  theme={posterTheme}
                   layout={fullLayout}
                   output={fullOutput}
                   qrImageUrl={qrImageUrl}
-                  onReadyChange={setPosterReady}
-                  onQrLoadError={() => setQrLoadFailed(true)}
+                  generatedDate={generatedDate}
                 />
               ) : (
-                <TonightSharePoster
-                  ref={posterRef}
+                <TonightSharePreview
                   barName={barName}
                   drinks={selected}
                   showPrices={showPrices}
+                  theme={posterTheme}
                   qrImageUrl={qrImageUrl}
-                  onReadyChange={setPosterReady}
-                  onQrLoadError={() => setQrLoadFailed(true)}
+                  generatedDate={generatedDate}
                 />
               )}
             </View>
           ) : null}
+
           <Text style={styles.previewHint}>
             {includeQr && qrLoading
               ? '正在加载门店二维码…'
@@ -351,13 +368,44 @@ export default function TonightShareSheet({ visible, draft, onClose }: Props) {
                   ? `${qrKind === 'mini' ? '小程序码' : '网页二维码'}尚未开通，本次图片将不显示二维码。`
                   : exportKind === 'full'
                     ? fullLayout === 'landscape'
-                      ? '横版酒单将保存为 1600 × 1200 高清 JPG，超出一页时自动分页。'
-                      : '完整酒单将保存为高清 JPG。'
+                      ? '横版酒单将保存为 4:3 高清 PNG，超出一页时自动均分。'
+                      : '完整酒单将保存为高清 PNG。'
                     : taplistUrl
                       ? '图片将保存为高清 PNG，配套群文案和酒单链接会在分享或下载时复制。'
                       : '图片将保存为高清 PNG，配套群文案会在分享或下载时复制。'}
           </Text>
         </ScrollView>
+
+        {/* Offscreen high-resolution capture surface (mounted outside ScrollView for crisp 1:1 native rasterization) */}
+        {visible && exportDrinks.length ? (
+          exportKind === 'full' ? (
+            <FullTaplistPoster
+              ref={fullPosterRef}
+              barName={barName}
+              drinks={fullAvailable}
+              showPrices={showPrices}
+              theme={posterTheme}
+              layout={fullLayout}
+              output={fullOutput}
+              qrImageUrl={qrImageUrl}
+              generatedDate={generatedDate}
+              onReadyChange={setPosterReady}
+              onQrLoadError={() => setQrLoadFailed(true)}
+            />
+          ) : (
+            <TonightSharePoster
+              ref={posterRef}
+              barName={barName}
+              drinks={selected}
+              showPrices={showPrices}
+              theme={posterTheme}
+              qrImageUrl={qrImageUrl}
+              generatedDate={generatedDate}
+              onReadyChange={setPosterReady}
+              onQrLoadError={() => setQrLoadFailed(true)}
+            />
+          )
+        ) : null}
 
         <View style={styles.previewActions}>
           <TouchableOpacity
@@ -365,7 +413,7 @@ export default function TonightShareSheet({ visible, draft, onClose }: Props) {
             disabled={actionsBusy}
             onPress={() => void handleSave()}
           >
-            {saving || !posterReady ? (
+            {saving || (exportDrinks.length > 0 && !posterReady) ? (
               <ActivityIndicator size="small" color={T.gold} />
             ) : (
               <Text style={styles.downloadButtonText}>
@@ -378,7 +426,7 @@ export default function TonightShareSheet({ visible, draft, onClose }: Props) {
             disabled={actionsBusy}
             onPress={() => void handleShare()}
           >
-            {sharing || !posterReady ? (
+            {sharing || (exportDrinks.length > 0 && !posterReady) ? (
               <ActivityIndicator color="#1A1206" />
             ) : (
               <Text style={styles.primaryButtonText}>分享图片</Text>
@@ -396,38 +444,113 @@ function Choice({ label, selected, onPress, wide }: { label: string; selected: b
       accessibilityRole="button"
       accessibilityState={{ selected }}
       style={[styles.choice, wide && styles.choiceWide, selected && styles.choiceSelected]}
-      onPress={onPress}>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.choiceText, selected && styles.choiceTextSelected]}>{label}</Text>
+      onPress={onPress}
+    >
+      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.choiceText, selected && styles.choiceTextSelected]}>
+        {label}
+      </Text>
     </TouchableOpacity>
   )
 }
 
-function SettingRow({ label, last = false, wide = false, plain = false, children }: { label: string; last?: boolean; wide?: boolean; plain?: boolean; children: ReactNode }) {
+function SettingRow({
+  label,
+  last = false,
+  wide = false,
+  plain = false,
+  children,
+}: {
+  label: string
+  last?: boolean
+  wide?: boolean
+  plain?: boolean
+  children: ReactNode
+}) {
   return (
     <View style={[styles.settingRow, last && styles.settingRowLast]}>
       <Text style={styles.settingLabel}>{label}</Text>
-      <View style={[styles.settingChoices, wide && styles.settingChoicesWide, plain && styles.settingChoicesPlain]}>{children}</View>
+      <View style={[styles.settingChoices, wide && styles.settingChoicesWide, plain && styles.settingChoicesPlain]}>
+        {children}
+      </View>
     </View>
   )
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: T.background },
-  header: { paddingTop: 54, paddingHorizontal: 20, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: T.borderFaint, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  header: {
+    paddingTop: 54,
+    paddingHorizontal: 20,
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: T.borderFaint,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   title: { color: T.text, fontSize: 24, fontWeight: '800' },
   selectionContent: { padding: 20, paddingBottom: 130 },
-  kindTabs: { flexDirection: 'row', gap: 3, marginBottom: 20, padding: 3, borderRadius: 11, backgroundColor: T.surfaceSolid, borderWidth: 1, borderColor: T.borderFaint },
-  qrOptions: { borderRadius: 14, borderWidth: 1, borderColor: T.borderFaint, backgroundColor: T.surfaceSolid, paddingHorizontal: 14, paddingVertical: 12, gap: 8, marginBottom: 18 },
+  kindTabs: {
+    flexDirection: 'row',
+    gap: 3,
+    marginBottom: 20,
+    padding: 3,
+    borderRadius: 11,
+    backgroundColor: T.surfaceSolid,
+    borderWidth: 1,
+    borderColor: T.borderFaint,
+  },
+  qrOptions: {
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: T.borderFaint,
+    backgroundColor: T.surfaceSolid,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 8,
+    marginBottom: 18,
+  },
   qrChoices: { width: '100%' },
-  fullOptions: { borderRadius: 14, borderWidth: 1, borderColor: T.borderFaint, backgroundColor: T.surfaceSolid, paddingHorizontal: 14, marginBottom: 22 },
-  settingRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: T.borderFaint },
+  fullOptions: {
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: T.borderFaint,
+    backgroundColor: T.surfaceSolid,
+    paddingHorizontal: 14,
+    marginBottom: 22,
+  },
+  themeOnlyPanel: {
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: T.borderFaint,
+    backgroundColor: T.surfaceSolid,
+    paddingHorizontal: 14,
+    marginBottom: 16,
+  },
+  settingRow: {
+    minHeight: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderBottomWidth: 1,
+    borderBottomColor: T.borderFaint,
+  },
   settingRowLast: { borderBottomWidth: 0 },
   settingLabel: { color: T.textSoft, fontSize: 14, fontWeight: '700' },
   settingChoices: { width: 152, flexDirection: 'row', borderRadius: 10, backgroundColor: T.background, padding: 3 },
   settingChoicesWide: { width: 232 },
   settingChoicesPlain: { width: 'auto', backgroundColor: 'transparent', padding: 0 },
   settingNote: { color: T.muted, fontSize: 12, lineHeight: 17 },
-  choice: { minHeight: 36, flex: 1, borderRadius: 8, borderWidth: 1, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  choice: {
+    minHeight: 36,
+    flex: 1,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
   choiceSelected: { borderColor: T.goldBorder, backgroundColor: T.goldFill },
   choiceWide: { flex: 1.65 },
   choiceText: { color: T.muted, fontSize: 13, fontWeight: '700' },
@@ -436,24 +559,66 @@ const styles = StyleSheet.create({
   help: { color: T.muted, fontSize: 14, lineHeight: 20 },
   count: { color: T.goldSoft, fontSize: 13, fontWeight: '700', marginTop: 18, marginBottom: 8 },
   missingHint: { color: T.muted, fontSize: 13, lineHeight: 18, marginBottom: 8 },
-  option: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: T.border, paddingVertical: 12 },
+  option: {
+    minHeight: 68,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: T.border,
+    paddingVertical: 12,
+  },
   optionSelected: { backgroundColor: T.goldFill },
-  check: { width: 24, height: 24, borderRadius: 7, borderWidth: 1, borderColor: T.border, alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
+  check: {
+    width: 24,
+    height: 24,
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: T.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 8,
+  },
   checkSelected: { backgroundColor: T.gold, borderColor: T.gold },
   optionCopy: { flex: 1, minWidth: 0 },
   optionName: { color: T.text, fontSize: 16, fontWeight: '700' },
   optionMeta: { color: T.muted, fontSize: 13, marginTop: 5 },
   empty: { paddingVertical: 64, alignItems: 'center' },
   emptyText: { color: T.faint, fontSize: 14 },
-  primaryButton: { minHeight: 50, borderRadius: 12, backgroundColor: T.gold, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },
+  previewWrap: { alignItems: 'center', marginTop: 18 },
+  previewHint: { color: T.muted, fontSize: 13, lineHeight: 19, textAlign: 'center', paddingHorizontal: 28, marginTop: 12 },
+  previewActions: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    padding: 20,
+    paddingBottom: 34,
+    backgroundColor: T.background,
+    borderTopWidth: 1,
+    borderTopColor: T.borderFaint,
+    flexDirection: 'row',
+    gap: 10,
+  },
+  primaryButton: {
+    minHeight: 50,
+    borderRadius: 12,
+    backgroundColor: T.gold,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+  },
   primaryButtonText: { color: '#1A1206', fontSize: 16, fontWeight: '800' },
   buttonDisabled: { opacity: 0.45 },
-  posterScale: { width: 351, alignSelf: 'center', transform: [{ scale: 0.9 }], marginTop: -4, marginBottom: -26, alignItems: 'center' },
-  fullPosterScale: { width: 390, transform: [], marginTop: 0, marginBottom: 0 },
-  previewHint: { color: T.muted, fontSize: 13, lineHeight: 19, textAlign: 'center', paddingHorizontal: 28, marginTop: 12 },
-  previewActions: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: 20, paddingBottom: 34, backgroundColor: T.background, borderTopWidth: 1, borderTopColor: T.borderFaint, flexDirection: 'row', gap: 10 },
-  secondaryButton: { minHeight: 50, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: T.border, alignItems: 'center', justifyContent: 'center' },
-  secondaryButtonText: { color: T.textSoft, fontSize: 14, fontWeight: '700' },
+  secondaryButton: {
+    minHeight: 50,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: T.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   downloadButton: { borderColor: T.goldBorder },
   downloadButtonText: { color: T.gold, fontSize: 14, fontWeight: '700' },
   shareButton: { flex: 1 },

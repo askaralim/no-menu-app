@@ -174,7 +174,7 @@ API 环境不含 Supabase `service_role`。Worker 环境才包含源导出凭据
 
 响应只包含一种 `intent`：`bar`、`brewery`、`style`、`beer` 或 `brewery_style`。结果普通分页，稳定排序，最多每页 20 条。
 
-使用 POST 是为了避免 Nginx URL/access log 记录搜索词；Nginx 对该 location 关闭 access log，应用日志只记录 requestId、路由、状态和耗时。
+使用 POST 传递搜索词，Nginx 对该 location 关闭 access log。搜索服务的首屏文字查询日志字段见 [Consumer Search Runbook](../services/consumer-search/RUNBOOK.md#日志)。
 
 ## 8. 识别规则
 
@@ -337,3 +337,17 @@ API 环境不含 Supabase `service_role`。Worker 环境才包含源导出凭据
 本窗口两端均无酒厂点击或搜索失败的正式版样本，小程序体验版曾验证酒厂点击入库。以上为事件次数，无样本的类型继续按后续自然流量核对。
 
 两端客户端已通过审核并上线，搜索、月度 TAP 风格筛选及 ECS 采集交付可收口。后续独立跟踪「小麦啤酒」「科隆啤酒」入口文案、`疯熊工业 浑浊` 等简称识别，以及 Web Admin「搜索表现」分区提议。小程序提审包是否含最后一次酒名字号调整、Taplist 实际上架构建号仍未单独核实。
+
+### 2026-12-06 搜索日志上线与下一轮客户端发布安排
+
+北京时间 23:19，生产 Search API 开始记录成功完成的首屏文字搜索，包括零结果。微信小程序和 Taplist iOS 的现有正式版已发送搜索词和城市，这次日志更新在服务端生效，无需等待客户端发布。上线前的 34 次零结果搜索（其中上海 26 次）无法回查原词。
+
+上海生产接口验收时，`BEERVIBE` 返回 1 家酒吧，`验收零结果20261206` 返回 0 条。两次均通过请求 ID 核对了原词和城市，当时上海索引有 483 款酒。字段与查询方法见 [Consumer Search Runbook](../services/consumer-search/RUNBOOK.md#日志)。
+
+本轮客户端发布进度如下。
+
+| 客户端 | 发布进度 |
+| --- | --- |
+| 微信小程序 | 2026-12-07 已随 1.6.0 合并提交微信审核，等待结果 |
+| Taplist iOS | 2026-12-07 已发布生产 OTA，见 [Taplist 发布记录](../taplist-mobile/docs/APP_STORE_CONNECT_1.4.0.md#2026-12-07-ios-生产-ota) |
+| Tonight POS | 通过 OTA 发布 |

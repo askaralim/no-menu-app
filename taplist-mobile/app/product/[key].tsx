@@ -6,7 +6,7 @@ import { type Href, router, useLocalSearchParams } from 'expo-router'
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { AtmosphereImage } from '@/components/taplist/AtmosphereImage'
+import { BeerPoster } from '@/components/taplist/BeerPoster'
 import { BackButton } from '@/components/taplist/BackButton'
 import { palette, spacing, typography } from '@/constants/design'
 import { fetchMiniProduct } from '@/lib/api/taplist'
@@ -62,15 +62,7 @@ export default function ProductDetailScreen() {
           !product?.image_url && { paddingTop: insets.top + 72 },
         ]}>
         {product?.image_url ? (
-          <AtmosphereImage
-            source={product.image_url}
-            ossStyle="nm-detail"
-            aspectRatio={1}
-            overlayOpacity={0.18}
-            scrimOpacity={1}
-            topScrimOpacity={0.58}
-            borderRadius={0}
-          />
+          <BeerPoster source={product.image_url} />
         ) : null}
         <View style={product?.image_url ? styles.body : undefined}>
           {!configured ? (

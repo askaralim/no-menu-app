@@ -1,5 +1,6 @@
 import * as ImageManipulator from 'expo-image-manipulator'
-import { Image } from 'react-native'
+import { Image, Platform } from 'react-native'
+import { File } from 'expo-file-system'
 import { supabase } from './supabase'
 
 export const TAPLIST_MEDIA_BUCKET = 'taplist-media'
@@ -131,19 +132,21 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 async function uploadTaplistImageFromAsset(
   path: string,
   asset: LocalImageAsset,
+  preparedJpeg = false,
 ): Promise<string> {
   try {
     assertImageAsset(asset)
 
-    const compressed = await compressImage(asset.uri)
-    const compressedAsset: LocalImageAsset = {
-      uri: compressed.uri,
-      mimeType: 'image/jpeg',
-      fileName: (asset.fileName || 'image').replace(/\.[^.]+$/, '') + '.jpg',
-      fileSize: null,
+    const uri = preparedJpeg ? asset.uri : (await compressImage(asset.uri)).uri
+    const bytes = preparedJpeg && Platform.OS !== 'web'
+      ? await new File(uri).arrayBuffer()
+      : await readAssetBytes(uri)
+    if (preparedJpeg) {
+      const header = new Uint8Array(bytes, 0, Math.min(3, bytes.byteLength))
+      if (header[0] !== 0xff || header[1] !== 0xd8 || header[2] !== 0xff) {
+        throw new Error('裁剪文件不是有效的 JPEG，请重新选择 Logo')
+      }
     }
-
-    const bytes = await readAssetBytes(compressedAsset.uri)
     if (bytes.byteLength > TAPLIST_IMAGE_MAX_BYTES) {
       throw new Error(
         `图片不能超过 ${Math.round(TAPLIST_IMAGE_MAX_BYTES / 1024 / 1024)}MB，请换一张或压缩后再传`,
@@ -204,6 +207,14 @@ export async function uploadDrinkImageFromAsset(
   const ext = extensionForMime(mime)
   const path = `prod/tenants/${tenantId}/drinks/${drinkId}/${createUploadId()}.${ext}`
   return uploadTaplistImageFromAsset(path, asset)
+}
+
+export function uploadTenantLogo(tenantId: string, squareJpegUri: string): Promise<string> {
+  return uploadTaplistImageFromAsset(
+    `prod/tenants/${tenantId}/logos/${createUploadId()}.jpg`,
+    { uri: squareJpegUri, mimeType: 'image/jpeg' },
+    true,
+  )
 }
 
 /** Path: prod/tenants/{tenantId}/covers/{uploadId}.jpg */
