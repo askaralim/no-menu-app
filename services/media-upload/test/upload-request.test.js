@@ -106,6 +106,22 @@ test('accepts a company logo path without a tenant id', () => {
   })
 })
 
+test('accepts a product pool image path without a tenant id', () => {
+  const productId = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
+  assert.deepEqual(validateUploadRequest({
+    objectPath: `prod/products/${productId}/label.jpg`,
+    contentType: 'image/jpeg',
+    contentLength: 10,
+  }), {
+    kind: 'product_image',
+    productId,
+    tenantId: null,
+    objectPath: `prod/products/${productId}/label.jpg`,
+    contentType: 'image/jpeg',
+    contentLength: 10,
+  })
+})
+
 test('rejects company logo paths outside the OSS prefix', () => {
   assert.throws(() => validateUploadRequest({
     objectPath: 'prod/companies/../secret.png',

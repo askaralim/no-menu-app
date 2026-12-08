@@ -93,6 +93,20 @@ async function uploadTaplistObject(
   })
 }
 
+export async function uploadProductImage(
+  supabase: SupabaseClient,
+  productId: string,
+  file: File
+): Promise<string> {
+  const ext = extensionForMime(file.type)
+  const objectPath = `prod/products/${productId.toLowerCase()}/${createUploadId()}.${ext}`
+  return uploadSignedObject(supabase, file, {
+    objectPath,
+    contentType: file.type,
+    contentLength: file.size,
+  })
+}
+
 export async function uploadCompanyLogo(
   supabase: SupabaseClient,
   companyId: string,

@@ -111,7 +111,12 @@ export function createMediaUploadServer({
         return json(response, 200, promoted, cors)
       }
       const upload = validateUploadRequest(await readJson(request))
-      if (upload.kind === 'company_logo') {
+      if (upload.kind === 'product_image') {
+        if (typeof authorizeProductAdmin !== 'function') {
+          throw new RequestError(500, 'internal_error', '暂时无法生成上传地址')
+        }
+        await authorizeProductAdmin(accessToken)
+      } else if (upload.kind === 'company_logo') {
         if (typeof authorizeCompanyLogo !== 'function') {
           throw new RequestError(500, 'internal_error', '暂时无法生成上传地址')
         }

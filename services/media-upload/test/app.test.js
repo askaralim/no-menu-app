@@ -77,6 +77,32 @@ test('signs a company logo upload only after platform-admin authorization', asyn
   })
 })
 
+test('signs a product image upload only after platform-admin authorization', async () => {
+  let tenantAuthorized = false
+  let adminAuthorized = false
+  const productId = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
+  await withServer({
+    authorizeTenant: async () => { tenantAuthorized = true },
+    authorizeProductAdmin: async (token) => { adminAuthorized = token },
+    signPutUrl: async () => 'https://bucket.oss-cn-shanghai.aliyuncs.com/signed',
+  }, async (baseUrl) => {
+    const objectPath = `prod/products/${productId}/label.jpg`
+    const response = await fetch(`${baseUrl}/api/media/upload-url`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer access-token',
+        'Content-Type': 'application/json',
+        Origin: 'https://nomenuapp.com',
+      },
+      body: JSON.stringify({ objectPath, contentType: 'image/jpeg', contentLength: 100 }),
+    })
+    assert.equal(response.status, 200)
+    assert.equal(tenantAuthorized, false)
+    assert.equal(adminAuthorized, 'access-token')
+    assert.equal((await response.json()).cdnUrl, `https://img.nomenuapp.com/${objectPath}`)
+  })
+})
+
 test('signs campaign media only after platform-admin authorization', async () => {
   let campaignAuthorized = false
   const campaignId = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'

@@ -2,10 +2,13 @@
 
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { withOssImageStyle } from '@/lib/ossImageUrl'
 import { breweryReadRpc, supabase } from '@/lib/supabaseClient'
 import {
+  assertImageFile,
   isPromotableProductImageSource,
   promoteProductImage,
+  uploadProductImage,
 } from '@/lib/taplistStorage'
 import type {
   AdminDrinkCompanyRow,
@@ -159,6 +162,11 @@ export default function PlatformProductsPage() {
   const [companyOptions, setCompanyOptions] = useState<AdminDrinkCompanyRow[]>([])
   const [companyLoading, setCompanyLoading] = useState(false)
   const [unlinkedDrinksCount, setUnlinkedDrinksCount] = useState<number | null>(null)
+  const [pendingImageFile, setPendingImageFile] = useState<File | null>(null)
+  const [pendingImagePreview, setPendingImagePreview] = useState<string | null>(null)
+  const [uploadingImage, setUploadingImage] = useState(false)
+  const imageFileRef = useRef<HTMLInputElement | null>(null)
+  const pendingPreviewRef = useRef<string | null>(null)
   const selectedCompany = useMemo(
     () => companyOptions.find((company) => company.id === form.company_id) ?? null,
     [companyOptions, form.company_id]
@@ -259,12 +267,27 @@ export default function PlatformProductsPage() {
     }
   }, [])
 
+  const clearPendingImage = useCallback(() => {
+    if (pendingPreviewRef.current) {
+      URL.revokeObjectURL(pendingPreviewRef.current)
+      pendingPreviewRef.current = null
+    }
+    setPendingImageFile(null)
+    setPendingImagePreview(null)
+    if (imageFileRef.current) imageFileRef.current.value = ''
+  }, [])
+
   const resetForm = useCallback(() => {
     setEditingId(null)
     setForm(EMPTY_FORM)
     setNormalizedKeyTouched(false)
     setCompanyQuery('')
     setCompanyOptions([])
+    clearPendingImage()
+  }, [clearPendingImage])
+
+  useEffect(() => () => {
+    if (pendingPreviewRef.current) URL.revokeObjectURL(pendingPreviewRef.current)
   }, [])
 
   const closeDrawer = useCallback(() => {
@@ -367,6 +390,7 @@ export default function PlatformProductsPage() {
   }
 
   const openEdit = (product: AdminDrinkProductRow) => {
+    clearPendingImage()
     setEditingId(product.id)
     setForm({
       name: product.name,
@@ -453,8 +477,8 @@ export default function PlatformProductsPage() {
 
     setSaving(true)
     try {
-      const sourceImageUrl = form.image_url.trim()
-      const shouldPromoteImage = isPromotableProductImageSource(sourceImageUrl)
+      const sourceImageUrl = pendingImageFile ? '' : form.image_url.trim()
+      const shouldPromoteImage = !pendingImageFile && isPromotableProductImageSource(sourceImageUrl)
       const promotedImageUrl = editingId && shouldPromoteImage
         ? await promoteProductImage(supabase, editingId, sourceImageUrl)
         : null
@@ -518,12 +542,95 @@ export default function PlatformProductsPage() {
         await promoteProductImage(supabase, savedId, sourceImageUrl)
       }
 
+      if (pendingImageFile && savedId) {
+        try {
+          const cdnUrl = await uploadProductImage(supabase, savedId, pendingImageFile)
+          const { error: imageError } = await supabase.rpc('admin_set_drink_product_image', {
+            p_product_id: savedId,
+            p_image_url: cdnUrl,
+          })
+          if (imageError) throw imageError
+          setForm((prev) => ({ ...prev, image_url: cdnUrl }))
+          clearPendingImage()
+        } catch (imageErr: unknown) {
+          const detail = imageErr instanceof Error ? imageErr.message : '图片上传失败'
+          throw new Error(`${wasCreate ? '产品已创建' : '修改已保存'}，但图片上传失败：${detail}`)
+        }
+      }
+
       await loadProducts()
       alert(wasCreate ? '已创建产品' : '已保存修改')
     } catch (err: unknown) {
       alert(err instanceof Error ? err.message : '保存失败')
     } finally {
       setSaving(false)
+    }
+  }
+
+  const rememberProductImage = (productId: string, imageUrl: string | null) => {
+    setForm((prev) => ({ ...prev, image_url: imageUrl ?? '' }))
+    setProducts((prev) => prev.map((product) => (
+      product.id === productId ? { ...product, image_url: imageUrl } : product
+    )))
+  }
+
+  const handleImageFile = async (file: File) => {
+    try {
+      assertImageFile(file)
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : '图片无效')
+      if (imageFileRef.current) imageFileRef.current.value = ''
+      return
+    }
+
+    if (!editingId) {
+      clearPendingImage()
+      const preview = URL.createObjectURL(file)
+      pendingPreviewRef.current = preview
+      setPendingImageFile(file)
+      setPendingImagePreview(preview)
+      return
+    }
+
+    setUploadingImage(true)
+    try {
+      const cdnUrl = await uploadProductImage(supabase, editingId, file)
+      const { error: rpcError } = await supabase.rpc('admin_set_drink_product_image', {
+        p_product_id: editingId,
+        p_image_url: cdnUrl,
+      })
+      if (rpcError) throw rpcError
+      rememberProductImage(editingId, cdnUrl)
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : '图片上传失败')
+    } finally {
+      setUploadingImage(false)
+      if (imageFileRef.current) imageFileRef.current.value = ''
+    }
+  }
+
+  const handleClearImage = async () => {
+    if (pendingImageFile) {
+      clearPendingImage()
+      return
+    }
+    if (!form.image_url.trim()) return
+    if (!editingId) {
+      setForm((prev) => ({ ...prev, image_url: '' }))
+      return
+    }
+    setUploadingImage(true)
+    try {
+      const { error: rpcError } = await supabase.rpc('admin_set_drink_product_image', {
+        p_product_id: editingId,
+        p_image_url: null,
+      })
+      if (rpcError) throw rpcError
+      rememberProductImage(editingId, null)
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : '移除图片失败')
+    } finally {
+      setUploadingImage(false)
     }
   }
 
@@ -781,10 +888,24 @@ export default function PlatformProductsPage() {
                         background: isSelected ? '#eff6ff' : undefined,
                       }}>
                       <td style={tdStyle}>
-                        <strong style={{ fontSize: '0.92rem' }}>{product.name}</strong>
-                        {product.name_en ? (
-                          <div style={{ color: '#6b7280', fontSize: '0.8rem', marginTop: 2 }}>{product.name_en}</div>
-                        ) : null}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          {product.image_url ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={withOssImageStyle(product.image_url, 'nm-thumb') || product.image_url}
+                              alt=""
+                              style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: 8, border: '1px solid #e5e7eb', background: '#fff', flexShrink: 0 }}
+                            />
+                          ) : (
+                            <div style={{ width: 40, height: 40, borderRadius: 8, border: '1px dashed #d1d5db', background: '#f9fafb', flexShrink: 0 }} />
+                          )}
+                          <div>
+                            <strong style={{ fontSize: '0.92rem' }}>{product.name}</strong>
+                            {product.name_en ? (
+                              <div style={{ color: '#6b7280', fontSize: '0.8rem', marginTop: 2 }}>{product.name_en}</div>
+                            ) : null}
+                          </div>
+                        </div>
                       </td>
                       <td style={tdStyle}>
                         <div>{product.company_canonical_name || product.brand_name || '—'}</div>
@@ -1061,14 +1182,66 @@ export default function PlatformProductsPage() {
                     : '请先关联标准酒厂；未关联时消费端不显示所在地'}
                 </div>
               </Field>
-              <Field label="图片 URL">
+              <div>
+                <span style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#374151', marginBottom: 4 }}>
+                  图片
+                </span>
+                <span style={{ display: 'block', fontSize: '0.75rem', color: '#9ca3af', marginBottom: 8 }}>
+                  {editingId
+                    ? 'JPEG / PNG / WebP，最大 2MB。上传后立即写入商品图片。'
+                    : 'JPEG / PNG / WebP，最大 2MB。创建产品后上传。'}
+                </span>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', marginBottom: 8 }}>
+                  {pendingImagePreview || form.image_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={pendingImagePreview || withOssImageStyle(form.image_url, 'nm-thumb') || form.image_url}
+                      alt=""
+                      style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 8, border: '1px solid #e5e7eb', background: '#fff' }}
+                    />
+                  ) : (
+                    <div style={{ width: 72, height: 72, borderRadius: 8, border: '1px dashed #d1d5db', background: '#f9fafb' }} />
+                  )}
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <label
+                      className="admin-button admin-button-secondary"
+                      style={{ cursor: uploadingImage || saving ? 'not-allowed' : 'pointer', opacity: uploadingImage || saving ? 0.6 : 1 }}>
+                      <input
+                        ref={imageFileRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        disabled={uploadingImage || saving}
+                        style={{ display: 'none' }}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0]
+                          if (file) void handleImageFile(file)
+                        }}
+                      />
+                      {uploadingImage ? '上传中…' : '上传图片'}
+                    </label>
+                    {pendingImageFile || form.image_url ? (
+                      <button
+                        type="button"
+                        className="admin-button admin-button-secondary"
+                        disabled={uploadingImage || saving}
+                        onClick={() => void handleClearImage()}>
+                        移除
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
                 <input
                   className="admin-input"
-                  value={form.image_url}
-                  onChange={(e) => setForm({ ...form, image_url: e.target.value })}
+                  value={pendingImageFile ? '' : form.image_url}
+                  onChange={(e) => {
+                    clearPendingImage()
+                    setForm({ ...form, image_url: e.target.value })
+                  }}
+                  placeholder="或粘贴图片 URL"
+                  disabled={uploadingImage || saving}
                   style={{ margin: 0 }}
                 />
-              </Field>
+              </div>
               <Field label="描述">
                 <textarea
                   className="admin-input"
